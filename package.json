@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm --filter @marketplace/contracts build && pnpm -r typecheck",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:contrast",
-    "test": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test",
+    "test": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test && pnpm --filter @marketplace/web test",
     "test:integration": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test:integration",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",

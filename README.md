@@ -41,8 +41,9 @@ pnpm test:web           # web compilada: ocultación de bocetos y avisos; requie
 
 - La autenticación es propia (documento 03, §6): rutas en `/api/auth/*`, sesión en cookie `HttpOnly`.
 - En local, los correos no salen del equipo: se ven en Mailpit, en http://127.0.0.1:8025.
-- Los enlaces de los correos apuntan a `/cuenta/verificar` y `/cuenta/restablecer` de la web.
-  Esas pantallas llegan con la base visual (S1-05).
+- Pantallas: `/registro`, `/ingresar`, `/cuenta`, `/cuenta/verificar`, `/cuenta/recuperar`,
+  `/cuenta/restablecer` y `/admin/segundo-factor`.
+- `/legal/terminos` y `/legal/privacidad` solo avisan que el texto está pendiente de revisión legal.
 - Para crear un administrador de plataforma hace falta un procedimiento de mantenimiento; aún
   no existe, por ahora se hace a mano con la credencial de migración.
 

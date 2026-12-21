@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./auth-rules": {
+      "types": "./dist/auth-rules.d.ts",
+      "default": "./dist/auth-rules.js"
     }
   },
   "scripts": {

@@ -1,19 +1,11 @@
 import { z } from 'zod';
+import { LEGAL_DOCUMENTS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './auth-rules.js';
 
-/**
- * Versiones de los textos legales. Son borradores hasta la revisión legal pendiente;
- * al publicar los textos definitivos se cambia la versión y se pide aceptarlos de nuevo.
- */
-export const LEGAL_DOCUMENTS = {
-  TERMS: 'borrador-2026-12',
-  PRIVACY: 'borrador-2026-12',
-} as const;
+export { LEGAL_DOCUMENTS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH };
+
 export const CONSENT_DOCUMENT_TYPES = ['TERMS', 'PRIVACY', 'MARKETING'] as const;
 export const CONSENT_ACTIONS = ['ACCEPTED', 'REVOKED'] as const;
 export const VERIFICATION_PURPOSES = ['EMAIL_VERIFICATION', 'PASSWORD_RESET'] as const;
-
-export const PASSWORD_MIN_LENGTH = 10;
-export const PASSWORD_MAX_LENGTH = 128;
 
 const email = z
   .string()

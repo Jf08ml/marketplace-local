@@ -8,12 +8,15 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration"
   },
   "dependencies": {
+    "@marketplace/contracts": "workspace:*",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@marketplace/config": "workspace:*",
