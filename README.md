@@ -11,7 +11,7 @@ Node.js 24, pnpm 10 y Docker en ejecución.
 ```sh
 pnpm install
 pnpm env:create   # crea .env con contraseñas locales aleatorias
-pnpm db:up        # PostgreSQL + PostGIS en 127.0.0.1:54329
+pnpm db:up        # PostgreSQL + PostGIS (127.0.0.1:54329) y Mailpit
 pnpm db:migrate
 pnpm dev          # web en :3000 y API en :4000
 ```
@@ -35,6 +35,15 @@ pnpm build
   `pnpm db:generate --name=descripcion` y revisa el SQL.
 - Cada tabla nueva necesita RLS, permisos y una prueba de aislamiento en el mismo cambio.
 - `app_owner` solo aplica migraciones; nunca se entrega a la API, la web o el worker.
+
+## Cuentas y correo
+
+- La autenticación es propia (documento 03, §6): rutas en `/api/auth/*`, sesión en cookie `HttpOnly`.
+- En local, los correos no salen del equipo: se ven en Mailpit, en http://127.0.0.1:8025.
+- Los enlaces de los correos apuntan a `/cuenta/verificar` y `/cuenta/restablecer` de la web.
+  Esas pantallas llegan con la base visual (S1-05).
+- Para crear un administrador de plataforma hace falta un procedimiento de mantenimiento; aún
+  no existe, por ahora se hace a mano con la credencial de migración.
 
 ## Documentación
 

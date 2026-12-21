@@ -11,6 +11,16 @@ const schema = z.object({
   DATABASE_URL_PLATFORM: databaseUrl,
   DATABASE_URL_WORKER: databaseUrl,
   DATABASE_URL_AUTH: databaseUrl,
+  /** Origen de la web: único autorizado a enviar cambios con la cookie de sesión. */
+  WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  /** 32 bytes en Base64. Cifra los secretos del segundo factor. */
+  AUTH_ENCRYPTION_KEY: z
+    .base64()
+    .refine((value) => Buffer.from(value, 'base64').length === 32, 'debe tener 32 bytes'),
+  SMTP_URL: z.url({ protocol: /^smtps?$/ }),
+  MAIL_FROM: z.string().min(3),
+  /** Proxies delante de la API (balanceador, web). Define qué IP usa el límite de intentos. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -28,6 +38,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     (source.DATABASE_URL_OWNER || source.DATABASE_URL_ADMIN)
   ) {
     throw new Error('Las credenciales de migración no deben estar disponibles en ejecución.');
+  }
+  if (result.data.NODE_ENV === 'production' && !result.data.WEB_ORIGIN.startsWith('https://')) {
+    throw new Error('WEB_ORIGIN debe usar https en producción.');
   }
   return result.data;
 }

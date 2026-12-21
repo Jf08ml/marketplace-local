@@ -80,6 +80,27 @@ describe('protecciones de la base de datos', () => {
     expect(creators).toEqual([]);
   });
 
+  it('solo app_auth accede a credenciales, sesiones y enlaces', async () => {
+    const readers = await names(
+      `select r, t from unnest($1::text[]) r
+       cross join unnest(array['auth_accounts', 'sessions', 'verification_tokens',
+         'two_factor_credentials']) t
+       where r <> 'app_auth' and has_any_column_privilege(r, t, 'select, insert, update')`,
+      [runtimeRoles],
+    );
+    expect(readers).toEqual([]);
+  });
+
+  it('los consentimientos no se pueden modificar ni borrar', async () => {
+    const writers = await names(
+      `select r from unnest($1::text[]) r
+       where has_any_column_privilege(r, 'user_consents', 'update')
+         or has_table_privilege(r, 'user_consents', 'delete, truncate')`,
+      [runtimeRoles],
+    );
+    expect(writers).toEqual([]);
+  });
+
   it('la auditoría no se puede modificar ni borrar', async () => {
     const writers = await names(
       `select r from unnest($1::text[]) r

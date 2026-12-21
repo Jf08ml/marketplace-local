@@ -6,7 +6,9 @@ import { ProblemFilter } from './common/problem.filter.js';
 import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { MailModule } from './modules/mail/mailer.js';
 
 @Module({
   imports: [
@@ -35,7 +37,9 @@ import { HealthModule } from './modules/health/health.module.js';
       }),
     }),
     DatabaseModule,
+    MailModule,
     HealthModule,
+    AuthModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
 })

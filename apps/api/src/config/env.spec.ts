@@ -8,6 +8,9 @@ const valid = {
   DATABASE_URL_PLATFORM: url,
   DATABASE_URL_WORKER: url,
   DATABASE_URL_AUTH: url,
+  AUTH_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+  SMTP_URL: 'smtp://127.0.0.1:1025',
+  MAIL_FROM: 'Marketplace <no-responder@example.test>',
 };
 
 describe('loadEnv', () => {
@@ -21,9 +24,22 @@ describe('loadEnv', () => {
     expect(load).not.toThrow(/secreto-mal-escrito/);
   });
 
+  it('rechaza una clave de cifrado de otro tamaño', () => {
+    expect(() => loadEnv({ ...valid, AUTH_ENCRYPTION_KEY: 'YWJj' })).toThrow(/AUTH_ENCRYPTION_KEY/);
+  });
+
+  it('exige https para la web en producción', () => {
+    expect(() => loadEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/https/);
+  });
+
   it('rechaza credenciales de migración en producción', () => {
-    expect(() => loadEnv({ ...valid, NODE_ENV: 'production', DATABASE_URL_OWNER: url })).toThrow(
-      /migración/,
-    );
+    expect(() =>
+      loadEnv({
+        ...valid,
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://x.test',
+        DATABASE_URL_OWNER: url,
+      }),
+    ).toThrow(/migración/);
   });
 });

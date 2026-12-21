@@ -72,7 +72,7 @@ El 4 de enero de 2027 solo sirve para dibujar el diagrama; no es una fecha acord
 | | **Total** | | **80** | |
 
 **Entregables:** staging, registro funcional, informe de aislamiento y bocetos.
-**Terminado cuando:** las pruebas de acceso cruzado pasan y la autenticación propia o con Better Auth queda decidida.
+**Terminado cuando:** las pruebas de acceso cruzado pasan y la autenticación propia o con Better Auth queda decidida. *(Decidido el 21 de diciembre de 2026: implementación propia; ver documento 03, §6.)*
 **Riesgo:** integración de autenticación con NestJS. Límite: 8 horas antes de usar la alternativa.
 
 ### Sprint 2 · Semanas 3–4 · Organizaciones y negocios

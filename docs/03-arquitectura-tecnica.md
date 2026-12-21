@@ -32,7 +32,7 @@ Tres procesos (web, API y worker), una base de datos y un almacenamiento de arch
 | Frontend | Una app con tres áreas | Tres apps | Menos configuración y despliegues; la seguridad está en la API y la base de datos |
 | API | REST + OpenAPI | GraphQL, tRPC | Simple, cacheable y utilizable por terceros |
 | ORM | Drizzle | Prisma | Ver sección 5.1 |
-| Autenticación | Better Auth con sesiones en base de datos | Implementación propia, servicio externo | Evita escribir criptografía y mantiene los usuarios propios |
+| Autenticación | Implementación propia mínima: Argon2id, sesiones opacas en base de datos y TOTP | Better Auth, servicio externo | Better Auth guarda el token de sesión sin hash; ver §6 |
 | Tareas | Tabla `jobs` y worker | pg-boss, Redis + BullMQ | Cumple la decisión aprobada; pg-boss queda como reemplazo si crece |
 | Búsqueda | PostgreSQL | Meilisearch | Sin segunda fuente de datos que sincronizar |
 | Mapas | Mapbox | Google Maps | Ver sección 9 |
@@ -123,7 +123,10 @@ Revisado el 21 de diciembre de 2026:
 - Segundo factor (TOTP) obligatorio para administradores de plataforma.
 - Mensajes idénticos exista o no la cuenta.
 - Protección CSRF: verificación de `Origin` en operaciones que modifican datos.
-- **Prueba técnica en Sprint 1:** confirmar que Better Auth funciona con NestJS, Drizzle, UUID y un rol de base de datos exclusivo. Si no encaja en 8 horas, se usa una implementación mínima propia con Argon2id.
+- **Decisión del Sprint 1: implementación propia mínima.** Se revisó el código de Better Auth 1.7.31 (21 de diciembre de 2026). Guarda el token de sesión tal cual en la tabla de sesiones, lo que contradice la regla de guardar solo su hash; además usa `emailVerified` booleano en lugar del estado de la cuenta y cifra los códigos de respaldo en lugar de guardar su hash. Adaptarlo exigiría modificar su núcleo. No se hizo una integración completa: la decisión se basa en esa revisión.
+- **Lo implementado:** contraseñas con Argon2id (`@node-rs/argon2`, parámetros por defecto: 19 MiB, 2 iteraciones); tokens de 256 bits guardados como SHA-256; sesiones de 30 días (12 horas para plataforma); enlaces de verificación (24 h) y recuperación (1 h) de un solo uso, que invalidan los anteriores; TOTP según RFC 6238 con secreto cifrado (AES-256-GCM), sin reutilizar códigos y con 10 códigos de respaldo guardados como hash.
+- **Límite de intentos en memoria** por IP y por correo (registro, inicio de sesión, reenvío y recuperación) y 5 códigos TOTP fallidos cada 15 minutos. Sirve mientras haya una sola instancia de la API; con varias habrá que llevar el contador a PostgreSQL.
+- El token de los enlaces va después de `#`, para que no quede en registros de servidores ni en la cabecera Referer.
 
 ## 7. Autorización y multi-tenancy
 

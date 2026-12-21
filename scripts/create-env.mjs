@@ -11,6 +11,9 @@ const content = readFileSync(new URL('.env.example', root), 'utf8')
   .map((line) => {
     if (line.startsWith('POSTGRES_ADMIN_PASSWORD=')) return `POSTGRES_ADMIN_PASSWORD=${admin}`;
     if (line.startsWith('DATABASE_URL_ADMIN=')) return line.replace('CLAVE', admin);
+    if (line.startsWith('AUTH_ENCRYPTION_KEY=')) {
+      return `AUTH_ENCRYPTION_KEY=${randomBytes(32).toString('base64')}`;
+    }
     return line.replace(':CLAVE@', `:${randomBytes(24).toString('hex')}@`);
   })
   .join('\n')

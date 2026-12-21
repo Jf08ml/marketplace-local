@@ -121,7 +121,7 @@ Ninguno está comprobado.
 |---|---|---|
 | ORM | Drizzle | Aprobado con la arquitectura |
 | Mapas | Mapbox, tras probar direcciones reales de Neiva | Sprint 1 |
-| Autenticación | Better Auth sobre PostgreSQL | Prueba técnica en Sprint 1 |
+| Autenticación | Implementación propia mínima con Argon2id | Decidida en Sprint 1 (ver documento 03, §6) |
 | Alojamiento | Render + Cloudflare R2 | Aprobado con la arquitectura; falta autorizar la contratación |
 | Aviso de solicitudes por WhatsApp | Manual en el MVP; API después | Al medir el tiempo de respuesta |
 

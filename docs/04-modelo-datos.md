@@ -128,11 +128,11 @@ erDiagram
 | Tabla | Campos | Reglas |
 |---|---|---|
 | `auth_accounts` | user_id FK, provider text, provider_account_id text, password_hash text? | `UNIQUE (provider, provider_account_id)` |
-| `sessions` | user_id FK, token_hash text, expires_at, revoked_at?, user_agent text? | `UNIQUE (token_hash)`; índice `(user_id, expires_at)` |
-| `verification_tokens` | user_id FK?, purpose text, token_hash text, expires_at, used_at? | `UNIQUE (token_hash)`; un solo uso |
-| `two_factor_credentials` | user_id FK, secret_encrypted text, backup_codes_hash text[], enabled_at? | `UNIQUE (user_id)` |
+| `sessions` | user_id FK, token_hash text, expires_at, revoked_at?, two_factor_verified_at?, user_agent text? | `UNIQUE (token_hash)`; índice `(user_id, expires_at)` |
+| `verification_tokens` | user_id FK, purpose text, token_hash text, expires_at, used_at? | `UNIQUE (token_hash)`; un solo uso |
+| `two_factor_credentials` | user_id PK FK, secret_encrypted text, backup_codes_hash text[], last_used_step bigint?, enabled_at? | Solo administradores de plataforma |
 
-Los nombres finales podrían adaptarse a Better Auth tras la prueba del Sprint 1.
+Implementadas en el Sprint 1 (migraciones `0003` y `0004`). `provider` admite por ahora solo `PASSWORD`. Los cambios de estado de la cuenta pasan por `app.activate_user()`.
 
 **`user_profiles`** — PK `user_id` → users
 

@@ -160,7 +160,7 @@ Valores mensuales en USD, sin impuestos:
 
 | ID | Decisión |
 |---|---|
-| D-02 | Drizzle 0.45.x; Better Auth sujeto a la prueba de 8 horas |
+| D-02 | Drizzle 0.45.x; autenticación propia mínima, porque Better Auth guarda el token de sesión sin hash (documento 03, §6) |
 | D-04 | Mapbox, sujeto a la prueba con direcciones de Neiva |
 | D-06 | Cuenta con correo verificado para solicitar servicios; buscar y contactar, sin cuenta |
 | D-08 | Reseñas y PWA instalable P1; responsive P0; favoritos P2 |

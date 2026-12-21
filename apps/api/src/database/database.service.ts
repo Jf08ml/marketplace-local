@@ -75,6 +75,11 @@ export class DatabaseService implements OnApplicationShutdown {
     return this.run('worker', { jobId: requireId(jobId) }, work);
   }
 
+  /** Credenciales y sesiones. Solo lo usa el módulo de autenticación. */
+  asAuth<T>(work: Work<T>): Promise<T> {
+    return this.run('auth', {}, work);
+  }
+
   async checkConnections(): Promise<void> {
     await Promise.all(Object.values(this.pools).map((pool) => pool.query('select 1')));
   }
