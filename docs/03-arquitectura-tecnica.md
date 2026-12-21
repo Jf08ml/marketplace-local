@@ -1,0 +1,462 @@
+# 03. Arquitectura técnica
+
+**Estado:** aprobado por el fundador el 21 de diciembre de 2026. Las reglas de acceso de la sección 7 se probaron con un modelo reducido en una base temporal (33 comprobaciones correctas). En el Sprint 1 se probaron la base de organizaciones, cuentas, worker y plataforma en PostgreSQL 18 con conexiones reales. Las reglas de solicitudes y archivos se probarán al crear sus tablas, y todas deben repetirse en el proveedor.
+
+## 1. Vista general
+
+```mermaid
+flowchart TB
+  V[Visitante / Consumidor] --> W
+  C[Comercio / Técnico] --> W
+  P[Administrador de plataforma] --> W
+  W["apps/web<br/>Next.js: sitio público, /panel, /admin"]
+  W -->|"/api, mismo dominio"| A["apps/api<br/>NestJS: monolito modular"]
+  K["worker<br/>mismo código, otro proceso"]
+  A --> DB[("PostgreSQL + PostGIS<br/>datos, búsqueda y tareas")]
+  K --> DB
+  V -->|subida directa firmada| S3[(Almacenamiento S3)]
+  C -->|subida directa firmada| S3
+  K --> S3
+  K --> M[Correo transaccional]
+  W -.-> MP[Proveedor de mapas]
+```
+
+Tres procesos (web, API y worker), una base de datos y un almacenamiento de archivos.
+
+## 2. Decisiones y alternativas
+
+| Decisión | Elegida | Alternativa | Por qué |
+|---|---|---|---|
+| Estilo | Monolito modular | Microservicios | Un desarrollador y un solo despliegue lógico |
+| Backend | NestJS separado | Todo en Next.js | Más trabajo inicial, pero reglas y API independientes de la web para futuros clientes |
+| Frontend | Una app con tres áreas | Tres apps | Menos configuración y despliegues; la seguridad está en la API y la base de datos |
+| API | REST + OpenAPI | GraphQL, tRPC | Simple, cacheable y utilizable por terceros |
+| ORM | Drizzle | Prisma | Ver sección 5.1 |
+| Autenticación | Better Auth con sesiones en base de datos | Implementación propia, servicio externo | Evita escribir criptografía y mantiene los usuarios propios |
+| Tareas | Tabla `jobs` y worker | pg-boss, Redis + BullMQ | Cumple la decisión aprobada; pg-boss queda como reemplazo si crece |
+| Búsqueda | PostgreSQL | Meilisearch | Sin segunda fuente de datos que sincronizar |
+| Mapas | Mapbox | Google Maps | Ver sección 9 |
+
+## 3. Monolito modular
+
+| Módulo | Responsabilidad | Puede usar |
+|---|---|---|
+| `identity` | Cuentas, sesiones y consentimientos | `notifications` |
+| `organizations` | Organizaciones, miembros y permisos | `identity` |
+| `businesses` | Negocios, sucursales, cobertura y perfil de servicios | `organizations`, `territory` |
+| `territory` | País, departamento, ciudad y barrio | Ninguno |
+| `catalog` | Categorías, publicaciones y ofertas | `businesses`, `media` |
+| `media` | Subida y procesamiento de archivos | `jobs` |
+| `search` | Índice, consulta y sinónimos | `catalog`, `territory` |
+| `service-requests` | Solicitudes y cotizaciones | `businesses`, `media`, `notifications` |
+| `reviews` | Reseñas | `service-requests` |
+| `imports` | Importación | `catalog`, `media`, `jobs` |
+| `analytics` | Eventos y métricas | Ninguno |
+| `moderation` | Verificación, reportes y sanciones | `businesses`, `catalog`, `reviews` |
+| `notifications` | Correos | `jobs` |
+| `jobs`, `audit` | Infraestructura compartida | Ninguno |
+
+**Reglas:** un módulo usa el servicio público de otro, nunca sus tablas; no hay dependencias circulares; una transacción puede abarcar varios módulos porque comparten base de datos.
+
+Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog` y `businesses`, sin modificar los existentes.
+
+## 4. Frontend
+
+| Área | Ruta | Render | Indexable |
+|---|---|---|:-:|
+| Marketplace | `/`, `/buscar`, `/[ciudad]/[categoria]`, `/negocio/[slug]`, `/p/[slug]` | Servidor, con caché | Sí, excepto `/buscar` |
+| Cuenta y solicitudes | `/cuenta/*` | Servidor + cliente | No |
+| Panel comercial | `/panel/[org]/*` | Servidor + cliente | No |
+| Plataforma | `/admin/*` | Servidor + cliente | No |
+
+- Next.js reenvía `/api/*` a NestJS. Todo queda en el mismo dominio: cookies sencillas y sin CORS.
+- Las respuestas privadas llevan `Cache-Control: no-store`. **Solo se almacenan en caché datos leídos con acceso público.**
+- El mapa se carga cuando el usuario lo abre, para ahorrar datos y costos.
+- La PWA guarda recursos estáticos y una página sin conexión. Nunca guarda respuestas del panel.
+- Las páginas de categoría sin publicaciones no se indexan, para no crear páginas vacías.
+
+## 5. Backend
+
+- Cada petición pasa por: identificador de petición → límite de uso → sesión → organización activa → permiso → validación Zod → servicio.
+- Errores con formato único (`application/problem+json`): código, mensaje, campo y `requestId`.
+- Paginación por cursor. Prefijo `/api/v1`.
+- Operaciones sensibles a reintentos (crear solicitud, aceptar cotización) reciben `Idempotency-Key`.
+
+### Contratos iniciales
+
+| Método y ruta | Acceso | Uso |
+|---|---|---|
+| `GET /v1/public/search` | Público | Búsqueda con filtros y cursor |
+| `GET /v1/public/businesses/:slug` · `/listings/:slug` | Público | Páginas públicas |
+| `POST /v1/public/events` | Público limitado | Vistas y contactos |
+| `POST /v1/service-requests` | Usuario | Crear solicitud |
+| `POST /v1/service-requests/:id/quotes/:quoteId/accept` | Solicitante | Aceptar cotización |
+| `POST /v1/orgs/:orgId/businesses` | `business.manage` | Crear negocio |
+| `POST /v1/orgs/:orgId/businesses/:id/verification` | `business.manage` | Enviar a verificación |
+| `POST /v1/orgs/:orgId/listings` · `PATCH .../:id` | `listings.edit` | Crear y editar |
+| `POST /v1/orgs/:orgId/listings/:id/publish` · `/pause` · `/archive` | `listings.publish` | Cambiar estado |
+| `POST /v1/orgs/:orgId/imports` · `/:id/confirm` | `imports.run` | Importar |
+| `POST /v1/orgs/:orgId/requests/:id/quotes` | `quotes.manage` | Cotizar |
+| `POST /v1/media/uploads` | Usuario | Obtener subida firmada |
+| `/v1/admin/*` | Administrador de plataforma | Verificación, moderación y operación |
+
+Los estados cambian mediante acciones explícitas, no con un `PATCH status`.
+
+### 5.1 ORM: Drizzle frente a Prisma
+
+Revisado el 21 de diciembre de 2026:
+
+| Criterio | Drizzle | Prisma |
+|---|---|---|
+| Versión en npm | 0.45.4 estable; 1.0 en candidata (rc.6) | La etiqueta `latest` apunta a 8.0.0-rc.45 |
+| PostGIS | Tipos `geometry` documentados | En v7 la columna es `Unsupported`; la v8 ofrece una extensión |
+| RLS | Políticas en el esquema y transacciones con `set_config` | Documentado en la línea nueva |
+| SQL propio | Natural, con tipos | Mediante consultas sin procesar |
+| Facilidad para CRUD | Buena | Muy buena |
+
+**Recomendación: Drizzle 0.45.x con versión fija.** Este proyecto depende mucho de SQL (búsqueda, PostGIS y RLS). La desventaja es que habrá que migrar a la 1.0; se hará solo cuando sea estable. Las políticas, funciones e índices especiales irán en migraciones SQL revisadas a mano.
+
+## 6. Autenticación
+
+- Correo y contraseña, con verificación y recuperación por enlaces de un solo uso.
+- Sesión opaca en base de datos y cookie `HttpOnly`, `Secure`, `SameSite=Lax`. Se puede revocar de inmediato.
+- Segundo factor (TOTP) obligatorio para administradores de plataforma.
+- Mensajes idénticos exista o no la cuenta.
+- Protección CSRF: verificación de `Origin` en operaciones que modifican datos.
+- **Prueba técnica en Sprint 1:** confirmar que Better Auth funciona con NestJS, Drizzle, UUID y un rol de base de datos exclusivo. Si no encaja en 8 horas, se usa una implementación mínima propia con Argon2id.
+
+## 7. Autorización y multi-tenancy
+
+Dos controles independientes. Un error en uno no debe exponer datos.
+
+1. **API:** comprueba membresía activa y permiso para cada acción.
+2. **PostgreSQL:** limita las filas aunque la API olvide un filtro.
+
+### 7.1 Separación de accesos
+
+Cada contexto usa **credenciales y pool distintos**. Ninguno es dueño de tablas ni tiene `BYPASSRLS`.
+
+| Rol de base de datos | Lo usa | Puede acceder a |
+|---|---|---|
+| `app_public` | Marketplace, incluso con sesión iniciada | Solo lectura de vistas del esquema `pub`; registrar eventos mediante funciones |
+| `app_user` | Panel y cuenta | Tablas con RLS por organización o usuario |
+| `app_platform` | `/admin` | Moderación y soporte; datos sensibles solo mediante funciones auditadas |
+| `app_worker` | Worker | Datos de la organización o archivo de la tarea en curso |
+| `app_auth` | Autenticación | Credenciales y sesiones |
+| `app_owner` | Migraciones | Todo; nunca en ejecución |
+
+```mermaid
+flowchart LR
+  Q1[Búsqueda pública] --> R1[app_public] --> VW["Vistas pub.*<br/>solo aprobado y columnas permitidas"]
+  VW --> T[(Tablas)]
+  Q2[Panel comercial] --> R2[app_user] --> RLS["RLS<br/>organización activa"]
+  RLS --> T
+  Q3[Administración] --> R3[app_platform] --> AUD["Políticas de plataforma<br/>+ auditoría"]
+  AUD --> T
+```
+
+**Por qué funciona:**
+- RLS limita filas, no columnas. Las vistas públicas también excluyen documentos, direcciones ocultas y notas internas.
+- PostgreSQL combina con `OR` las políticas permisivas. Una política «lo publicado es visible» para `app_user` haría que el panel mostrara productos ajenos. Por eso **esa política no existe**: lo público solo se lee por `app_public`.
+
+### 7.2 Lectura pública
+
+```sql
+CREATE VIEW pub.listings AS
+SELECT l.id, l.slug, l.title, l.description, l.listing_type, l.business_id, l.category_id
+FROM listings l
+JOIN businesses b ON b.id = l.business_id
+JOIN organizations o ON o.id = b.organization_id
+JOIN categories c ON c.id = l.category_id
+WHERE l.status = 'PUBLISHED' AND b.status = 'ACTIVE'
+  AND o.status = 'ACTIVE' AND c.is_active;
+
+GRANT SELECT ON pub.listings TO app_public;
+```
+
+- Las vistas pertenecen a `app_owner` y se ejecutan con sus permisos. Son una frontera de seguridad: cada cambio exige revisión y una prueba de columnas expuestas.
+- **No usarán `security_barrier`:** impediría aprovechar índices de texto y geográficos. Es aceptable porque `app_public` solo ejecuta consultas parametrizadas y no puede crear funciones.
+
+### 7.3 Acceso privado
+
+```sql
+-- Por transacción, con parámetros:
+SELECT set_config('app.user_id', $1, true), set_config('app.org_id', $2, true);
+
+CREATE FUNCTION app.current_org_id() RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT m.organization_id
+  FROM public.memberships m
+  JOIN public.organizations o ON o.id = m.organization_id
+  WHERE m.user_id = nullif(current_setting('app.user_id', true), '')::uuid
+    AND m.organization_id = nullif(current_setting('app.org_id', true), '')::uuid
+    AND m.status = 'ACTIVE' AND o.status = 'ACTIVE'
+$$;
+
+ALTER TABLE listings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY listings_tenant ON listings FOR ALL TO app_user
+  USING (organization_id = (SELECT app.current_org_id()))
+  WITH CHECK (organization_id = (SELECT app.current_org_id()));
+```
+
+- La base de datos verifica la membresía. No confía en el `org_id` recibido.
+- Sin contexto, la función devuelve `NULL` y no se ve ninguna fila.
+- `set_config(..., true)` dura una transacción; así el contexto no se filtra a otra petición que reutilice la conexión. Toda consulta de `app_user` debe pasar por un único ayudante transaccional.
+- La función pertenece a `app_owner`, por lo que no provoca recursión con las políticas de `memberships`. Por eso no se activa `FORCE ROW LEVEL SECURITY` en esa tabla.
+- `app_user` no puede cambiar por SQL directo `status`, límites ni campos de verificación: se controlan con permisos por columna y funciones de transición.
+- Las claves foráneas compuestas `(organization_id, business_id)` impiden relacionar datos de dos organizaciones.
+
+### 7.4 Solicitudes, archivos y estados
+
+Una solicitud tiene dos partes: el cliente, que es un usuario, y las organizaciones que la reciben. Para no mezclar sus vistas, cada transacción usa **un solo contexto**:
+
+| Contexto | `app.user_id` | `app.org_id` | Función que identifica |
+|---|:-:|:-:|---|
+| Cuenta del consumidor | Sí | Vacío | `app.account_user_id()` |
+| Panel comercial | Sí | Sí | `app.current_org_id()` |
+
+Así, un comerciante que también es cliente no ve sus solicitudes personales dentro del panel del negocio.
+
+**Lectura mediante RLS.** Las políticas usan funciones de comprobación: `is_request_requester`, `is_request_recipient` y `can_read_request_private`. Son `SECURITY DEFINER` porque las políticas de solicitudes y destinatarios se consultarían entre sí y producirían recursión.
+
+```sql
+CREATE POLICY requests_read ON service_requests FOR SELECT TO app_user
+  USING (requester_user_id = (SELECT app.account_user_id())
+         OR app.is_request_recipient(id));
+
+CREATE POLICY private_read ON service_request_private_details FOR SELECT TO app_user
+  USING (app.can_read_request_private(service_request_id));
+```
+
+El proveedor aceptado lee dirección y teléfono solo en `ACCEPTED`, `IN_PROGRESS`, `AWAITING_CONFIRMATION` y `DISPUTED`. Al completar o cancelar pierde el acceso en la plataforma.
+
+**Escritura mediante funciones.** Aceptar una cotización modifica filas de varias organizaciones, algo que RLS debe impedir a cualquier usuario. Por eso `app_user` **no tiene** `INSERT`, `UPDATE` ni `DELETE` directos en solicitudes, destinatarios, cotizaciones, historial ni reseñas:
+
+| Función | Quién | Efecto atómico |
+|---|---|---|
+| `submit_service_request` | Cliente | Solicitud, datos privados, fotos, destinatarios, avisos |
+| `cancel_service_request` | Cliente o proveedor aceptado | Estado, historial, cierre de cotizaciones y destinatarios |
+| `mark_request_viewed`, `decline_request` | Destinatario | Estado del destinatario |
+| `submit_quote`, `withdraw_quote` | Destinatario | Cotización, ítems y estado de la solicitud |
+| `accept_quote`, `reject_quote` | Cliente | Cotizaciones, solicitud y destinatarios |
+| `start_service`, `finish_service` | Proveedor aceptado | Estado e historial |
+| `confirm_completion`, `open_dispute` | Cliente | Estado e historial |
+| `create_review`, `reply_review` | Cliente · organización reseñada | Reseña y promedio |
+| `transition_business`, `transition_listing` | Según permiso | Estado, sin `UPDATE` directo de `status` |
+
+Reglas de estas funciones:
+- Pertenecen a `app_owner`, fijan `search_path` y comprueban identidad, permiso y estado **por sí mismas**, porque RLS no las limita.
+- Se revoca `EXECUTE` a `PUBLIC` y se concede solo al rol necesario.
+- Son la única autoridad de las transiciones. El código TypeScript traduce errores y decide qué mostrar; no duplica la regla.
+
+**Archivos.** RLS protege la fila de `media_assets`, no el archivo en S3. La API genera un enlace de 5 minutos **solo después** de leer la fila con el rol del usuario. Quien reciba ese enlace podrá abrirlo hasta que venza; es un riesgo residual aceptado.
+
+### 7.5 Acceso del worker (`app_worker`)
+
+El worker procesa archivos no confiables, así que se diseña suponiendo que podría fallar o ser comprometido.
+
+1. Cada tarea guarda `organization_id` y, si aplica, `subject_type` y `subject_id`.
+2. El worker toma la tarea y abre la transacción con `app.job_id`.
+3. `worker_org_id()` y `worker_subject_id()` obtienen el alcance desde la tarea `RUNNING`, no desde un parámetro.
+
+| Tipo de tarea | Acceso |
+|---|---|
+| Importación e indexación | Lectura y escritura solo de la organización de la tarea |
+| Procesar un archivo de consumidor | Solo ese archivo; no la solicitud |
+| Enviar un correo | Función que devuelve nombre y correo del aviso de esa tarea |
+| Vencimientos, resumen diario y retención | Funciones globales específicas, por lotes; sin lectura directa entre organizaciones |
+
+- **Sin acceso** a autenticación, datos legales, datos privados de solicitudes ni auditoría.
+- En `jobs` puede leer y cambiar solo estado, intentos y bloqueo. No puede cambiar organización ni sujeto.
+- Las tareas se crean con funciones específicas, como `enqueue_import` o `enqueue_media`, que comprueban que el recurso pertenece a quien la solicita.
+- **Riesgo residual:** un worker comprometido podría usar el alcance de otra tarea que esté `RUNNING` en ese momento. Se limita con concurrencia baja y una credencial exclusiva.
+
+Los correos con enlaces de acceso (verificación, recuperación e invitación) los envía directamente la API. Así el token original nunca se guarda en `jobs`.
+
+### 7.6 Acceso de plataforma (`app_platform`)
+
+`app.is_platform_admin()` exige un registro vigente en `platform_admins`. La API exige además sesión con segundo factor.
+
+| Datos | Acceso |
+|---|---|
+| Negocios, publicaciones, reportes, reseñas | Lectura; estados mediante funciones de moderación |
+| Organización aún **no aceptada** | Crear y editar datos comerciales para la carga asistida |
+| Organización **aceptada** | Sin edición de contenido; solo estado, límite y programa |
+| Solicitudes, destinatarios, cotizaciones e historial | Solo lectura, sin datos privados |
+| Datos legales | `read_legal_info(organización, motivo)` |
+| Dirección y teléfono de una solicitud | `read_request_private(solicitud, motivo)`, solo en `DISPUTED` |
+| Fotos de una solicitud | `authorize_request_media(archivo, motivo)`, solo en `DISPUTED` |
+| Contraseñas, sesiones y secretos | Sin acceso |
+
+Las funciones con motivo guardan la auditoría **en la misma transacción** en que entregan el dato. Los cambios de `platform_admins` se hacen por un procedimiento de mantenimiento, no desde `/admin`.
+
+La matriz completa por tabla está en el [modelo de datos](04-modelo-datos.md#14-matriz-de-acceso-y-rls).
+
+### 7.7 Pruebas obligatorias
+
+- **Organizaciones:** leer, crear, editar y borrar datos ajenos; sin contexto; membresía revocada; conexión reutilizada.
+- **Público:** ningún acceso a tablas; columnas exactas de cada vista.
+- **Solicitudes:** cliente, destinatario, competidor, proveedor aceptado, proveedor tras completar y persona con ambos papeles.
+- **Archivos:** mismo conjunto de actores antes de generar un enlace.
+- **Worker:** tarea ajena, en cola y terminada; intento de leer datos privados.
+- **Plataforma:** organización aceptada, administrador revocado, motivo vacío y auditoría creada.
+- **Catálogo de PostgreSQL:** falla si hay una tabla privada sin RLS, una función ejecutable por `PUBLIC` o un rol de ejecución con `BYPASSRLS`.
+
+## 8. Archivos
+
+1. La API valida permiso, tipo y tamaño, y entrega una URL firmada de corta duración.
+2. El navegador sube el archivo a una zona privada.
+3. El worker comprueba el contenido real, limita dimensiones, elimina metadatos EXIF (incluido el GPS) y genera tres tamaños WebP.
+4. Las imágenes de publicaciones pasan al espacio público. Las de solicitudes permanecen privadas y se ven con enlaces temporales.
+5. Los archivos sin asociar se borran a las 24 horas.
+
+Límites: JPG, PNG o WebP; 10 MB por imagen. No se acepta SVG. HEIC se evaluará si los teléfonos de los comercios lo exigen.
+
+## 9. Mapas y geolocalización
+
+Precios públicos consultados el 21 de diciembre de 2026, en USD:
+
+| | Google Maps | Mapbox |
+|---|---:|---:|
+| Cargas de mapa web gratis al mes | 10.000 | 50.000 |
+| Siguiente bloque, por 1.000 | $7,00 | $5,00 |
+| Geocodificación gratis al mes | 10.000 | 100.000 (temporal) |
+| Geocodificación adicional, por 1.000 | $5,00 | $0,75 (temporal) |
+| Resultado almacenable, por 1.000 | Revisar condiciones | $5,00, sin nivel gratuito |
+| **Costo con 30.000 cargas** | **$140** | **$0** |
+| **Costo con 100.000 cargas** | **$630** | **$250** |
+
+Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-pricing/pricing) y [Mapbox](https://www.mapbox.com/pricing/).
+
+**Recomendación: Mapbox**, condicionado a probar 20 direcciones y barrios reales de Neiva en el Sprint 1. El componente de mapa quedará aislado para poder reemplazarlo.
+
+- La distancia es hasta la sede pública más cercana. **No indica existencias en esa sede:** precio y disponibilidad son generales por negocio.
+- El negocio ubica su punto manualmente: el MVP **no necesita geocodificación**.
+- «Cómo llegar» abre un enlace externo a la aplicación de mapas.
+- Coordenadas en `geography(Point, 4326)` con índice GiST. Se usa `ST_DWithin` para el radio y `<->` para ordenar.
+- Si el usuario niega la ubicación, se usa el centro del barrio elegido. La ubicación exacta no se guarda en la analítica.
+
+## 10. Búsqueda
+
+**Índice:** `listing_search_documents` contiene una fila por publicación, preparada por el worker.
+
+1. **Normalizar:** minúsculas, sin tildes, espacios y símbolos uniformes.
+2. **Expandir:** aplicar sinónimos exactos o muy parecidos, por ejemplo `cuchiya` ≈ `cuchilla` → `aspa`.
+3. **Consultar:** texto completo en español con pesos (título A; marca, referencia y categoría B; descripción C), más `pg_trgm` para errores. Las referencias técnicas usan además una configuración sin raíces de palabras.
+4. **Filtrar:** contra las vistas públicas, así una suspensión se aplica de inmediato.
+5. **Ordenar:** relevancia textual, disponibilidad general confirmada por el negocio, distancia y calidad de la ficha. Los pesos se ajustan con un conjunto de unas 50 consultas reales.
+
+Los sinónimos se aplican al buscar, no al indexar: se corrigen desde `/admin` sin reconstruir el índice.
+
+**No se mostrará compatibilidad** de repuestos salvo que el comercio la haya escrito.
+
+**Cuándo reconsiderar Meilisearch:** p95 superior a 500 ms tras optimizar, o relevancia insuficiente en el conjunto de consultas.
+
+## 11. Importación masiva
+
+- CSV y XLSX procesados por el worker; la API solo recibe el archivo.
+- Librerías candidatas: `csv-parse` y `read-excel-file`. **No usar `xlsx` desde npm:** sus correcciones de [contaminación de prototipos](https://nvd.nist.gov/vuln/detail/cve-2023-30533) y [denegación de servicio](https://nvd.nist.gov/vuln/detail/CVE-2024-22363) no se publicaron en ese registro.
+- Límites: 5 MB, 2.000 filas, 30 columnas, tamaño descomprimido máximo y tiempo máximo. No se ejecutan fórmulas ni macros.
+- Detectar separador `,` o `;` y codificación UTF-8 o Windows-1252, comunes en Excel en español.
+- Validar primero e importar después, por bloques de 100 filas.
+- Una sola importación en ejecución por negocio.
+
+### Idempotencia
+
+Hay dos problemas distintos: **reintentar** la misma importación y **volver a subir** productos.
+
+| Situación | Fila con código | Fila sin código |
+|---|---|---|
+| Identidad | `(business_id, external_ref)` | Ninguna estable |
+| Reintento del worker | Repite la misma actualización | `source_import_row_id` único impide crear dos veces |
+| Producto sin coincidencias | Crea | Crea |
+| Ya existe | **Actualiza** los campos informados | **Nunca actualiza**; se omite por defecto |
+| Repetida en el archivo | Ambas inválidas | Se crea la primera y se omiten las demás |
+
+- El código se guarda como texto, sin espacios en los extremos y sin distinguir mayúsculas. `00123` y `123` son distintos; si Excel entregó un número, se advierte que pudo perder ceros.
+- Una celda vacía no borra el valor existente. Actualizar no cambia el estado de la publicación; una archivada se omite con aviso.
+- Para filas sin código se calcula `content_fingerprint` con título, marca, referencia y unidad normalizados. No incluye precio ni disponibilidad, porque cambian.
+- La huella **solo detecta posibles duplicados; no es identidad**. Dos productos distintos podrían coincidir y uno renombrado parecería nuevo.
+- El usuario elige `SKIP_DUPLICATES` (predeterminado) o `CREATE_ALL`. Con la segunda, subir de nuevo el archivo sí puede duplicar y se advierte antes de confirmar.
+- Si se añade un código a un producto cargado antes sin él, la coincidencia se trata como posible duplicado: por defecto se omite y se pide poner el código en la publicación existente. No se vinculan automáticamente.
+
+- Los errores exportados neutralizan celdas que empiezan por `=`, `+`, `-` o `@`.
+
+## 12. Tareas asíncronas
+
+La tarea se inserta en la **misma transacción** que el cambio de negocio. El worker toma filas con `FOR UPDATE SKIP LOCKED`.
+
+- Entrega «al menos una vez»: cada proceso debe ser idempotente mediante `idempotency_key` o claves naturales.
+- Reintentos a 1, 5, 30 y 120 minutos; luego estado `DEAD` y aviso.
+- Una tarea `RUNNING` sin señal durante 10 minutos vuelve a la cola.
+- Cada fallo se guarda en `job_failures`, sin datos personales.
+- Tareas periódicas: vencimientos, resumen diario, limpieza y retención.
+
+## 13. Analítica
+
+Eventos en tablas propias. **No se incorpora PostHog** en el MVP: los indicadores aprobados se obtienen con SQL.
+
+- La visita se representa con un hash que cambia a diario; permite descartar repeticiones, no seguir personas.
+- Antes de guardar una búsqueda se eliminan correos y números de teléfono.
+- Se guarda barrio, no coordenadas. No se guarda IP ni usuario.
+- Retención propuesta: 90 días de detalle y totales diarios sin límite.
+- Se excluyen robots conocidos y miembros del propio negocio.
+
+## 14. Logging y monitoreo
+
+- JSON estructurado con `requestId`, ruta, duración, organización y código de error. Nunca contraseñas, cookies, documentos, teléfonos ni contenido de solicitudes.
+- `/health/live` y `/health/ready` para la plataforma.
+- Alertas mínimas: caída, errores 5xx, tareas `DEAD`, cola atrasada y espacio de la base de datos.
+- La herramienta de seguimiento de errores se decidirá antes de producción tras comparar costos.
+
+## 15. Seguridad
+
+| Amenaza | Control |
+|---|---|
+| Acceso a datos ajenos | Permisos en API, RLS, claves compuestas y pruebas |
+| Fuerza bruta | Límite por IP y cuenta, con respuestas uniformes |
+| Inyección SQL | Consultas parametrizadas y roles limitados |
+| XSS | Texto plano en contenidos, CSP y sin HTML de usuarios |
+| Archivos maliciosos | Validación, reprocesamiento y worker separado |
+| Extracción masiva o eventos falsos | Límite de uso y tamaño máximo de página |
+| Exposición de secretos | Variables por ambiente, escaneo en CI y rotación |
+| Abuso administrativo | Segundo factor y auditoría inmutable |
+
+El límite de uso vive en memoria mientras exista una sola instancia de API. Antes de añadir otra deberá moverse a PostgreSQL u otro almacén compartido.
+
+## 16. Testing
+
+| Nivel | Qué cubre |
+|---|---|
+| Unitario | Reglas, precios, normalización y transiciones |
+| Integración con PostgreSQL real | RLS, búsqueda, importación, concurrencia y migraciones |
+| E2E con Playwright | Registro, publicar, buscar y contactar, importar, solicitar y cotizar |
+| Seguridad | Acceso cruzado por cada endpoint privado |
+
+No habrá una meta global de cobertura: la prioridad son permisos, dinero expresado, estados e importación.
+
+## 17. Despliegue y ambientes
+
+| | Desarrollo | Staging | Producción |
+|---|---|---|---|
+| Servicios | Local; PostgreSQL en Docker | Web + API con worker incluido | Web, API y worker separados |
+| Datos | Ficticios | Ficticios; nunca copias de producción | Reales |
+| Archivos | S3 local o carpeta de pruebas | Bucket propio | Bucket propio |
+| Correo | Captura local | Solo destinatarios permitidos | Real |
+| Despliegue | Manual | Automático desde `main` | Con aprobación manual |
+
+**Recomendación:** [Render](https://render.com/pricing) para procesos y PostgreSQL ([admite PostGIS](https://render.com/docs/postgresql-extensions)) y Cloudflare R2 para archivos. Alternativas: Neon o Supabase para la base de datos. Se prefiere tener procesos y datos en un solo proveedor y red privada.
+
+- Migraciones antes de publicar la versión nueva, compatibles con la anterior.
+- Recuperación a un punto en el tiempo del proveedor y copia lógica semanal cifrada fuera de él.
+- Restauración ensayada antes del lanzamiento.
+- Costos en el [documento 08](08-riesgos-y-decisiones.md#7-costos-recurrentes).
+
+## 18. Cuándo añadir infraestructura
+
+| Componente | Señal que lo justifica |
+|---|---|
+| Redis | Varias instancias de API o caché con beneficio medido |
+| Meilisearch | Búsqueda lenta o poco relevante tras optimizar |
+| WebSockets | Pedidos en vivo; hasta entonces basta con actualizar la página o consultar periódicamente |
+| Servicio separado | Un módulo con escala o equipo realmente distinto |

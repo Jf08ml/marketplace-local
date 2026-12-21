@@ -1,0 +1,12 @@
+{
+  "extends": "@marketplace/config/tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "types": ["node"],
+    "outDir": "dist"
+  },
+  "include": ["src", "scripts", "test", "*.config.ts"]
+}

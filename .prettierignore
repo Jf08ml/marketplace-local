@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+dist
+.next
+next-env.d.ts
+apps/api/migrations
+docs
+propuesta_marketplace_local_neiva.md

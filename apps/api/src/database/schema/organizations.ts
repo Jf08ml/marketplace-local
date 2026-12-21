@@ -1,0 +1,103 @@
+import {
+  MEMBERSHIP_STATUSES,
+  ORGANIZATION_STATUSES,
+  ORGANIZATION_TYPES,
+} from '@marketplace/contracts';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { createdAt, id, instant, oneOf, updatedAt } from './columns.js';
+import { users } from './identity.js';
+
+export const organizations = pgTable(
+  'organizations',
+  {
+    id: id(),
+    name: text().notNull(),
+    type: text({ enum: ORGANIZATION_TYPES }).notNull(),
+    status: text({ enum: ORGANIZATION_STATUSES }).notNull().default('ACTIVE'),
+    listingLimit: integer().notNull().default(10),
+    ownerAcceptedAt: instant(),
+    programCode: text(),
+    programStartedAt: instant(),
+    programEndsAt: instant(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    createdBy: uuid().references(() => users.id),
+    updatedBy: uuid().references(() => users.id),
+  },
+  (t) => [
+    check('organizations_type_check', oneOf(t.type, ORGANIZATION_TYPES)),
+    check('organizations_status_check', oneOf(t.status, ORGANIZATION_STATUSES)),
+    check('organizations_listing_limit_check', sql`${t.listingLimit} >= 0`),
+    check(
+      'organizations_program_check',
+      sql`(${t.programCode} is null and ${t.programStartedAt} is null and ${t.programEndsAt} is null)
+        or (${t.programCode} is not null and ${t.programCode} = 'FOUNDER'
+          and ${t.programStartedAt} is not null and ${t.programEndsAt} is not null
+          and ${t.programEndsAt} > ${t.programStartedAt})`,
+    ),
+  ],
+);
+
+export const roles = pgTable('roles', {
+  id: id(),
+  code: text().notNull().unique(),
+  name: text().notNull(),
+  createdAt: createdAt(),
+});
+
+export const permissions = pgTable('permissions', {
+  id: id(),
+  code: text().notNull().unique(),
+  description: text().notNull(),
+  createdAt: createdAt(),
+});
+
+export const rolePermissions = pgTable(
+  'role_permissions',
+  {
+    roleId: uuid()
+      .notNull()
+      .references(() => roles.id),
+    permissionId: uuid()
+      .notNull()
+      .references(() => permissions.id),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.roleId, t.permissionId] })],
+);
+
+export const memberships = pgTable(
+  'memberships',
+  {
+    id: id(),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id),
+    roleId: uuid()
+      .notNull()
+      .references(() => roles.id),
+    status: text({ enum: MEMBERSHIP_STATUSES }).notNull().default('ACTIVE'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    createdBy: uuid().references(() => users.id),
+    updatedBy: uuid().references(() => users.id),
+  },
+  (t) => [
+    unique('memberships_organization_user_unique').on(t.organizationId, t.userId),
+    index('memberships_user_status_idx').on(t.userId, t.status),
+    check('memberships_status_check', oneOf(t.status, MEMBERSHIP_STATUSES)),
+  ],
+);

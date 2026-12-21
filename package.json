@@ -1,0 +1,34 @@
+{
+  "name": "marketplace-local",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.22.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "env:create": "node scripts/create-env.mjs",
+    "dev": "pnpm --filter @marketplace/contracts build && pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @marketplace/contracts build && pnpm -r typecheck",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck",
+    "test": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test",
+    "test:integration": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test:integration",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @marketplace/api db:migrate",
+    "db:generate": "pnpm --filter @marketplace/api db:generate",
+    "db:reset": "pnpm --filter @marketplace/api db:reset"
+  },
+  "devDependencies": {
+    "@marketplace/config": "workspace:*",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "16.5.3",
+    "prettier": "3.10.3",
+    "typescript": "~6.0.2"
+  }
+}
