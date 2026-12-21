@@ -23,6 +23,7 @@ pnpm check              # formato, lint y tipos
 pnpm test               # pruebas unitarias
 pnpm test:integration   # aislamiento y API; usa la base marketplace_test
 pnpm build
+pnpm test:web           # web compilada: ocultación de bocetos y avisos; requiere pnpm build
 ```
 
 `pnpm db:reset` borra y recrea **solo** la base local de desarrollo.
@@ -44,6 +45,20 @@ pnpm build
   Esas pantallas llegan con la base visual (S1-05).
 - Para crear un administrador de plataforma hace falta un procedimiento de mantenimiento; aún
   no existe, por ahora se hace a mano con la credencial de migración.
+
+## Base visual y bocetos
+
+- Colores y tipografía en [`globals.css`](apps/web/src/app/globals.css); componentes en
+  `apps/web/src/components/ui`. La identidad es provisional (D-10): cambiarla toca solo esas variables.
+- `pnpm check:contrast` comprueba que los pares de color usados cumplan contraste WCAG 2.2 AA;
+  se ejecuta dentro de `pnpm check`. Si un componente usa un par nuevo, hay que añadirlo al script.
+- `/bocetos` reúne los flujos para las entrevistas del documento 09, con datos ficticios.
+  Los formularios de cotización y publicación no envían nada. **El buscador sí:** manda el término
+  escrito en la URL (`?q=`) al servidor de la web, que solo filtra los datos ficticios; no lo
+  guarda ni lo envía a la API.
+- `HIDE_SKETCHES=true` los oculta en ejecución, sin recompilar: `src/proxy.ts` responde 404 a
+  `/bocetos/*` (también en la navegación interna) y cada página lo comprueba de nuevo.
+  `pnpm test:web` lo verifica con la compilación existente. Se borran antes del lanzamiento.
 
 ## Documentación
 

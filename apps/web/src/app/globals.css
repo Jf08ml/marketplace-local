@@ -1,1 +1,58 @@
 @import 'tailwindcss';
+
+/*
+ * Base visual provisional. Identidad propia, sin relación con otros productos.
+ * La marca definitiva depende de D-10; cambiarla debería tocar solo estas variables.
+ * Los pares texto/fondo deben cumplir WCAG 2.2 AA: lo comprueba `pnpm check:contrast`
+ * (scripts/check-contrast.mjs), que forma parte de `pnpm check`.
+ */
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --color-brand-50: #eef7f2;
+  --color-brand-100: #d5ebdf;
+  --color-brand-600: #1d7350;
+  --color-brand-700: #175c40;
+  --color-brand-800: #124a34;
+
+  --color-accent-50: #fdf3ec;
+  --color-accent-700: #a4461a;
+
+  --color-surface: #fbfaf8;
+  --color-ink: #1c1b19;
+  --color-muted: #5e5a54;
+  --color-line: #e3dfd8;
+
+  --color-danger-50: #fdf0ef;
+  --color-danger-700: #b42318;
+  --color-warning-50: #fef7e6;
+  --color-warning-800: #7a4b05;
+  --color-success-50: #eef7f2;
+  --color-success-800: #124a34;
+  --color-info-50: #eef4fb;
+  --color-info-800: #1f4a7a;
+
+  --radius-card: 0.875rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}

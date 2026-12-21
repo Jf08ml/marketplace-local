@@ -15,14 +15,16 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm --filter @marketplace/contracts build && pnpm -r typecheck",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:contrast",
     "test": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test",
     "test:integration": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test:integration",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @marketplace/api db:migrate",
     "db:generate": "pnpm --filter @marketplace/api db:generate",
-    "db:reset": "pnpm --filter @marketplace/api db:reset"
+    "db:reset": "pnpm --filter @marketplace/api db:reset",
+    "check:contrast": "node scripts/check-contrast.mjs",
+    "test:web": "pnpm --filter @marketplace/web test:integration"
   },
   "devDependencies": {
     "@marketplace/config": "workspace:*",

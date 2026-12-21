@@ -1,17 +1,33 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { SiteFooter, SiteHeader } from '@/features/layout/site-header';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Marketplace local',
+  title: { default: 'Marketplace Neiva', template: '%s · Marketplace Neiva' },
   description: 'Productos y servicios de negocios de Neiva.',
+  // Hasta el lanzamiento nada se indexa (nombre y contenido provisionales).
   robots: { index: false, follow: false },
 };
+
+export const viewport: Viewport = { themeColor: '#175c40', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es-CO">
-      <body className="min-h-dvh bg-white text-neutral-900 antialiased">{children}</body>
+      <body className="flex min-h-dvh flex-col font-sans antialiased">
+        <a
+          href="#contenido"
+          className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded-lg focus:bg-white focus:p-3"
+        >
+          Saltar al contenido
+        </a>
+        <SiteHeader />
+        <main id="contenido" className="flex-1">
+          {children}
+        </main>
+        <SiteFooter />
+      </body>
     </html>
   );
 }

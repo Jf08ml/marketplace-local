@@ -68,7 +68,8 @@ marketplace-local/
 │       │   │   ├── (marketplace)/
 │       │   │   ├── cuenta/
 │       │   │   ├── panel/[org]/
-│       │   │   └── admin/
+│       │   │   ├── admin/
+│       │   │   └── bocetos/            # Temporal: flujos para entrevistas, datos ficticios
 │       │   ├── components/ui/          # Base visual
 │       │   ├── features/               # Por dominio
 │       │   └── lib/                    # Cliente API, formato y sesión

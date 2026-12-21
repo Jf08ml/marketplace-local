@@ -25,6 +25,8 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build
+      # Ocultación de bocetos y avisos de la web contra la compilación anterior.
+      - run: pnpm test:web
 
   database:
     runs-on: ubuntu-latest
