@@ -44,6 +44,8 @@ const vercel = `# Staging · Vercel (proyecto de la web). Contiene un secreto: n
 API_INTERNAL_URL=${apiOrigin}
 API_PROXY_SECRET=${proxySecret}
 HIDE_SKETCHES=false
+# Token público de Mapbox para staging, restringido a la URL de la web (ver docs/pruebas).
+NEXT_PUBLIC_MAPBOX_TOKEN=
 `;
 
 for (const [file, content] of [

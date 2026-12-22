@@ -24,6 +24,10 @@ const flows: { title: string; steps: [string, string][] }[] = [
       ['Importar un archivo', '/bocetos/panel/importar'],
     ],
   },
+  {
+    title: 'Pruebas técnicas',
+    steps: [['Prueba de Mapbox con lugares de Neiva (S1-07)', '/bocetos/prueba-mapa']],
+  },
 ];
 
 export default function SketchesIndex() {

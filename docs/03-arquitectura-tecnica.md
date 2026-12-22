@@ -333,6 +333,8 @@ Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-p
 
 **Recomendación: Mapbox**, condicionado a probar 20 direcciones y barrios reales de Neiva en el Sprint 1. El componente de mapa quedará aislado para poder reemplazarlo.
 
+**Estado (22-12-2026):** aprobado de forma provisional con 3 de 20 lugares probados, todos correctos ([informe S1-07](pruebas/s1-07-mapbox-neiva.md)). El mapa vive en `apps/web/src/components/map` con interfaz propia (`LocationPicker`); solo `components/map/mapbox/` importa Mapbox GL.
+
 - La distancia es hasta la sede pública más cercana. **No indica existencias en esa sede:** precio y disponibilidad son generales por negocio.
 - El negocio ubica su punto manualmente: el MVP **no necesita geocodificación**.
 - «Cómo llegar» abre un enlace externo a la aplicación de mapas.

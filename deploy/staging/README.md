@@ -103,7 +103,10 @@ servidor. La base de datos y la migración no la comparten.
 1. Importa el repositorio en tu cuenta personal, con **Root Directory** `apps/web`. La instalación y
    la compilación están en `apps/web/vercel.json`.
 2. Node.js 24 en Settings → General.
-3. En Environment Variables (Production), las de `.env.staging.vercel`.
+3. En Environment Variables (Production), las de `.env.staging.vercel`. Para el mapa, además,
+   `NEXT_PUBLIC_MAPBOX_TOKEN` con el token de staging restringido a
+   `https://staging-marketplace.juanfe.dev` (docs/pruebas/s1-07-mapbox-neiva.md); se incluye al
+   compilar, así que hay que redesplegar la web después de añadirlo.
 4. En Domains, añade `staging-marketplace.juanfe.dev` y crea en Cloudflare el registro que indique.
 
 ### 6. Secretos de GitHub (tú)

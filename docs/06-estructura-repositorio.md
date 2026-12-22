@@ -71,6 +71,7 @@ marketplace-local/
 │       │   │   ├── admin/
 │       │   │   └── bocetos/            # Temporal: flujos para entrevistas, datos ficticios
 │       │   ├── components/ui/          # Base visual
+│       │   ├── components/map/         # Mapa con interfaz propia; Mapbox solo en map/mapbox/
 │       │   ├── features/               # Por dominio
 │       │   └── lib/                    # Cliente API, formato y sesión
 │       └── e2e/
@@ -79,6 +80,7 @@ marketplace-local/
 │   └── config/
 ├── docs/
 │   ├── adr/                            # Decisiones posteriores
+│   ├── pruebas/                        # Informes de pruebas técnicas (S1-07: Mapbox)
 │   └── operacion/                      # Despliegue y recuperación
 ├── deploy/staging/                     # Compose para Dokploy y guía de staging
 ├── .github/workflows/                  # ci.yml y staging.yml
@@ -108,6 +110,7 @@ modules/catalog/
 ## 4. Frontend
 
 - `components/ui`: botones, campos y diálogos, sin conocimiento del negocio.
+- `components/map`: `LocationPicker` y sus tipos. Solo `components/map/mapbox/` importa Mapbox GL; ESLint lo impide en el resto.
 - `features/<dominio>`: formularios, listas y acciones de cada dominio.
 - `app`: rutas y composición.
 - Componentes de servidor por defecto; componentes de cliente solo para interacción.

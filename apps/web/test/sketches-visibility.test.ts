@@ -11,10 +11,18 @@ const ROUTES = [
   '/bocetos/panel',
   '/bocetos/panel/nueva',
   '/bocetos/panel/importar',
+  '/bocetos/prueba-mapa',
 ];
 
 // Textos que solo existen en los datos ficticios de los bocetos.
-const MARKERS = ['El Ejemplo', 'Muestra', 'Ficticia', 'PVC', 'Boceto con datos'];
+const MARKERS = [
+  'El Ejemplo',
+  'Muestra',
+  'Ficticia',
+  'PVC',
+  'Boceto con datos',
+  'Prueba de Mapbox',
+];
 
 /** Formas de pedir una ruta: documento, navegación interna (RSC) y precarga. */
 const VARIANTS: {

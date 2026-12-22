@@ -122,7 +122,7 @@ El [Decreto 090 de 2018](https://www.funcionpublica.gov.co/eva/gestornormativo/n
 | Dependencia | Necesaria para | Estado | Alternativa |
 |---|---|---|---|
 | Alojamiento y PostgreSQL | Sprint 1 | Sin contratar | Neon o Supabase |
-| Mapbox | Sprint 1 | Precio revisado; calidad en Neiva sin probar | Google Maps |
+| Mapbox | Sprint 1 | Cuenta y token creados; prueba con 3 de 20 lugares, 3/3 correctos ([S1-07](pruebas/s1-07-mapbox-neiva.md)). Completar los 20 antes de S4-01 | Google Maps |
 | Correo transaccional | Sprint 1 | Sin contratar | Otro proveedor compatible |
 | Datos de barrios | Sprint 2 | **Sin fuente confirmada** | Lista manual con centros aproximados |
 | Almacenamiento S3 | Sprint 2 | Sin contratar | Otro proveedor S3 |
@@ -162,7 +162,7 @@ Valores mensuales en USD, sin impuestos:
 | ID | Decisión |
 |---|---|
 | D-02 | Drizzle 0.45.x; autenticación propia mínima, porque Better Auth guarda el token de sesión sin hash (documento 03, §6) |
-| D-04 | Mapbox, sujeto a la prueba con direcciones de Neiva |
+| D-04 | Mapbox, **aprobado de forma provisional** el 22 de diciembre de 2026 con evidencia reducida: 3 de 20 lugares de Neiva, todos correctos, y proveedor aislado en `components/map`. Se confirma si los 20 lugares alcanzan 16/20 antes de S4-01; si no, se evalúa Google Maps ([informe](pruebas/s1-07-mapbox-neiva.md)) |
 | D-06 | Cuenta con correo verificado para solicitar servicios; buscar y contactar, sin cuenta |
 | D-08 | Reseñas y PWA instalable P1; responsive P0; favoritos P2 |
 | D-09 | Tablas de inventario diseñadas, sin crear en el MVP |
