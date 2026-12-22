@@ -152,6 +152,7 @@ Valores mensuales en USD, sin impuestos:
 - Queda justo por encima del máximo de $250.000 previsto en la propuesta.
 - Si la web necesita 2 GB ($25), el total sube a US$81,30: $325.200 con la misma tasa.
 - Las semanas 1–8 solo necesitan staging. Producción empieza en el Sprint 5.
+- **Staging real (D-03):** US$0 extra, porque usa el Vercel Pro y el VPS que el fundador ya paga. La tabla queda como referencia para producción.
 - No incluye dominio, seguimiento de errores, copias externas adicionales, asesoría legal, marca ni apoyo para captar negocios.
 
 ## 8. Decisiones que necesitan aprobación
@@ -166,15 +167,16 @@ Valores mensuales en USD, sin impuestos:
 | D-08 | Reseñas y PWA instalable P1; responsive P0; favoritos P2 |
 | D-09 | Tablas de inventario diseñadas, sin crear en el MVP |
 | D-05 | Fundadores: 200 publicaciones, 6 meses, 100 cupos y sin cobro automático ([condiciones](02-prd-mvp.md#12-programa-negocios-fundadores)); el abogado revisa el texto antes de ofrecerlo |
+| D-03 | **Staging** (decidido el 21 de diciembre de 2026): web en Vercel Pro (cuenta personal del fundador) y API con PostgreSQL + PostGIS en el VPS de Vultr que ya tiene, con Dokploy. Sin coste extra. El VPS se comparte **temporalmente** con otro proyecto, con proyecto, red, base de datos, variables y límites de memoria propios ([guía](../deploy/staging/README.md)). **Producción** queda pendiente: máquina propia, sin compartir, antes de S5-07 |
 
 ### Pendientes
 
 | ID | Decisión | Recomendación | Fecha límite |
 |---|---|---|---|
-| **D-03** | Autorizar la contratación de alojamiento | Render + R2: unos US$20 al mes en staging y US$63 con producción | **Antes de S1-06** |
+| **D-03b** | Alojamiento de producción | Máquina o servicio propio, sin compartir con otros proyectos; revisar costos de la sección 7 | Antes de S5-07 |
 | **D-01** | Apoyo para incorporar negocios | Abrir con 15 negocios y 300 publicaciones; contratar horas si se quiere llegar antes a 50 | Antes del Sprint 4 |
 | **D-07** | Documentos de verificación | Registrar comprobaciones sin guardar copias de cédula, sujeto al abogado | Antes del Sprint 3 |
 | **D-10** | Marca, dominio y titular legal | Elegir nombre y definir persona natural o sociedad | Semana 4 |
 | **D-11** | Asesoría legal | Revisión acotada de textos, preguntas de la sección 5 y programa Fundadores | Semana 4 |
 
-D-03 se necesita antes de crear staging, no para el trabajo local.
+D-03 quedó resuelta para staging; la parte de producción sigue pendiente como D-03b.

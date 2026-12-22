@@ -1,0 +1,64 @@
+name: Staging
+
+# Tras pasar la integración continua en main: publica las imágenes de la API y de las
+# migraciones en GHCR y pide a Dokploy que redespliegue. La web la despliega Vercel por su cuenta.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Publicar imágenes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for target in api migrate; do
+            image="ghcr.io/$owner/marketplace-local-$target"
+            docker build -f apps/api/Dockerfile --target "$target" \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$SHA" \
+              -t "$image:$SHA" -t "$image:staging" .
+            docker push "$image:$SHA"
+            docker push "$image:staging"
+          done
+
+      - name: Redesplegar en Dokploy
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+        run: |
+          if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$DOKPLOY_COMPOSE_ID" ]; then
+            echo "::notice::Faltan los secretos de Dokploy: imágenes publicadas, despliegue manual."
+            exit 0
+          fi
+          # La clave de la API de Dokploy nunca viaja sin cifrar.
+          case "$DOKPLOY_URL" in https://*) ;; *) echo "::error::DOKPLOY_URL debe usar https."; exit 1 ;; esac
+          curl -fsS --max-time 60 -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
+            -H "x-api-key: $DOKPLOY_API_KEY" \
+            -H 'content-type: application/json' \
+            -d "{\"composeId\":\"$DOKPLOY_COMPOSE_ID\",\"title\":\"$SHA\"}" > /dev/null
+          echo "Despliegue de $SHA solicitado a Dokploy."

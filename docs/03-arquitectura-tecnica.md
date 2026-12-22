@@ -450,6 +450,8 @@ No habrá una meta global de cobertura: la prioridad son permisos, dinero expres
 
 **Recomendación:** [Render](https://render.com/pricing) para procesos y PostgreSQL ([admite PostGIS](https://render.com/docs/postgresql-extensions)) y Cloudflare R2 para archivos. Alternativas: Neon o Supabase para la base de datos. Se prefiere tener procesos y datos en un solo proveedor y red privada.
 
+**Staging (D-03, diciembre de 2026):** web en Vercel y API con PostgreSQL en un VPS con Dokploy; el detalle está en [deploy/staging](../deploy/staging/README.md). Como la web y la API van en servidores distintos, la web reenvía `/api` con la IP del visitante y un secreto compartido para que los límites por IP sigan funcionando.
+
 - Migraciones antes de publicar la versión nueva, compatibles con la anterior.
 - Recuperación a un punto en el tiempo del proveedor y copia lógica semanal cifrada fuera de él.
 - Restauración ensayada antes del lanzamiento.

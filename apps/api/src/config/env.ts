@@ -21,6 +21,24 @@ const schema = z.object({
   MAIL_FROM: z.string().min(3),
   /** Proxies delante de la API (balanceador, web). Define qué IP usa el límite de intentos. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /**
+   * Secreto que comparte con la web cuando esta reenvía /api desde otro servidor (Vercel).
+   * Con él, la API acepta la IP del visitante que indica la web. Sin él, usa la de la conexión.
+   */
+  PROXY_SHARED_SECRET: z.string().min(32).optional(),
+  /**
+   * Solo staging: correos completos o dominios (@ejemplo.com) separados por comas.
+   * Si está definida, no se envía correo a nadie más (documento 03, §17).
+   */
+  MAIL_ALLOWED_RECIPIENTS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value
+        ?.split(',')
+        .map((entry) => entry.trim().toLowerCase())
+        .filter(Boolean),
+    ),
 });
 
 export type Env = z.infer<typeof schema>;

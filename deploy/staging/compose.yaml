@@ -1,0 +1,85 @@
+# Staging en el VPS con Dokploy: PostgreSQL con PostGIS, migraciones y API.
+# La web va en Vercel. Las variables se definen en Dokploy (ver deploy/staging/README.md).
+# El dominio de la API se asigna en Dokploy → Domains (servicio api, puerto 4000).
+# Límites de memoria: el VPS es compartido y nada de esto debe quitar memoria al otro proyecto.
+
+x-database-urls: &database-urls
+  DATABASE_URL_PUBLIC: ${DATABASE_URL_PUBLIC:?}
+  DATABASE_URL_USER: ${DATABASE_URL_USER:?}
+  DATABASE_URL_PLATFORM: ${DATABASE_URL_PLATFORM:?}
+  DATABASE_URL_WORKER: ${DATABASE_URL_WORKER:?}
+  DATABASE_URL_AUTH: ${DATABASE_URL_AUTH:?}
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?}
+    # Ajustes para poca memoria; suficientes para staging.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=48MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=40
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -h 127.0.0.1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+    # Sin puertos publicados: solo la alcanzan la migración y la API.
+
+  migrate:
+    image: ${MIGRATE_IMAGE:-ghcr.io/jf08ml/marketplace-local-migrate}:${IMAGE_TAG:-staging}
+    pull_policy: ${PULL_POLICY:-always}
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *database-urls
+      # Solo la migración recibe estas dos; la API se niega a arrancar si las ve.
+      DATABASE_URL_ADMIN: ${DATABASE_URL_ADMIN:?}
+      DATABASE_URL_OWNER: ${DATABASE_URL_OWNER:?}
+    mem_limit: 256m
+
+  api:
+    image: ${API_IMAGE:-ghcr.io/jf08ml/marketplace-local-api}:${IMAGE_TAG:-staging}
+    pull_policy: ${PULL_POLICY:-always}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *database-urls
+      NODE_ENV: production
+      API_PORT: '4000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WEB_ORIGIN: ${WEB_ORIGIN:?}
+      AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?}
+      SMTP_URL: ${SMTP_URL:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+      # Obligatoria en staging: solo se envía correo a esta lista (documento 03, §17).
+      MAIL_ALLOWED_RECIPIENTS: ${MAIL_ALLOWED_RECIPIENTS:?}
+      # Traefik de Dokploy es el único proxy delante de la API.
+      TRUST_PROXY_HOPS: '1'
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:?}
+      NODE_OPTIONS: --max-old-space-size=160
+    expose:
+      - '4000'
+    mem_limit: 256m
+
+volumes:
+  postgres-data:

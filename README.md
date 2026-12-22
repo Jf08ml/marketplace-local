@@ -61,6 +61,14 @@ pnpm test:web           # web compilada: ocultación de bocetos y avisos; requie
   `/bocetos/*` (también en la navegación interna) y cada página lo comprueba de nuevo.
   `pnpm test:web` lo verifica con la compilación existente. Se borran antes del lanzamiento.
 
+## Staging
+
+La web va en Vercel y la API con PostgreSQL en un VPS con Dokploy (D-03). La guía completa,
+con los pasos que necesitan cuentas, está en [`deploy/staging/README.md`](deploy/staging/README.md).
+
+- `pnpm env:staging` genera las variables de staging en archivos ignorados por git.
+- Cada push a `main` que pasa la integración continua publica la imagen de la API y redespliega.
+
 ## Documentación
 
 Alcance, arquitectura, modelo de datos y plan en [`docs/`](docs/).

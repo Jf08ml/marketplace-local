@@ -28,6 +28,7 @@ class PlatformProbeModule {}
 const inbox: MailMessage[] = [];
 const ORIGIN = 'http://localhost:3000';
 const PASSWORD = 'clave-segura-de-prueba';
+const PROXY_SECRET = 'secreto-compartido-de-prueba-0123456789';
 let app: NestExpressApplication;
 let base: string;
 
@@ -37,10 +38,14 @@ interface Call {
   origin?: string | null;
   ip?: string;
   method?: string;
+  headers?: Record<string, string>;
 }
 
-async function api(path: string, { body, cookie, origin = ORIGIN, ip, method }: Call = {}) {
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
+async function api(
+  path: string,
+  { body, cookie, origin = ORIGIN, ip, method, headers: extra }: Call = {},
+) {
+  const headers: Record<string, string> = { 'content-type': 'application/json', ...extra };
   if (origin) headers.origin = origin;
   if (cookie) headers.cookie = cookie;
   // Cada llamada simula una IP distinta salvo que la prueba fije una.
@@ -89,6 +94,7 @@ async function login(email: string, password = PASSWORD) {
 
 beforeAll(async () => {
   process.env.TRUST_PROXY_HOPS = '1';
+  process.env.PROXY_SHARED_SECRET = PROXY_SECRET;
   const module = await Test.createTestingModule({
     imports: [AppModule, PlatformProbeModule],
   })
@@ -102,6 +108,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  delete process.env.PROXY_SHARED_SECRET;
   await app?.close();
   await owner.end();
 });
@@ -402,5 +409,33 @@ describe('segundo factor de plataforma', () => {
       [email],
     );
     expect((await api('../test-platform', { cookie })).status).toBe(403);
+  });
+});
+
+describe('IP del visitante a través de la web', () => {
+  // La web (en Vercel) llega siempre desde la misma IP; el límite debe aplicarse por visitante.
+  const forgot = (connection: string, visitor: string, secret: string) =>
+    api('password/forgot', {
+      body: { email: newEmail() },
+      ip: connection,
+      headers: { 'x-client-ip': visitor, 'x-proxy-secret': secret },
+    });
+
+  it('con el secreto correcto, limita por la IP de cada visitante', async () => {
+    const statuses: number[] = [];
+    for (let i = 1; i <= 11; i++)
+      statuses.push((await forgot('10.250.1.1', `203.0.113.${i}`, PROXY_SECRET)).status);
+    expect(statuses.every((status) => status === 202)).toBe(true);
+  });
+
+  it('sin el secreto correcto, ignora la IP indicada y limita por la conexión', async () => {
+    const statuses: number[] = [];
+    for (let i = 1; i <= 11; i++)
+      statuses.push(
+        (await forgot('10.250.2.2', `198.51.100.${i}`, 'otro-secreto-que-no-coincide-0123456789'))
+          .status,
+      );
+    expect(statuses.slice(0, 10).every((status) => status === 202)).toBe(true);
+    expect(statuses.at(-1)).toBe(429);
   });
 });

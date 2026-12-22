@@ -80,7 +80,8 @@ marketplace-local/
 ├── docs/
 │   ├── adr/                            # Decisiones posteriores
 │   └── operacion/                      # Despliegue y recuperación
-├── .github/workflows/
+├── deploy/staging/                     # Compose para Dokploy y guía de staging
+├── .github/workflows/                  # ci.yml y staging.yml
 ├── compose.yaml                        # PostgreSQL + PostGIS y correo local
 ├── .env.example
 ├── pnpm-workspace.yaml

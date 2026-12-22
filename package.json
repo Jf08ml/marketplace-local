@@ -24,7 +24,8 @@
     "db:generate": "pnpm --filter @marketplace/api db:generate",
     "db:reset": "pnpm --filter @marketplace/api db:reset",
     "check:contrast": "node scripts/check-contrast.mjs",
-    "test:web": "pnpm --filter @marketplace/web test:integration"
+    "test:web": "pnpm --filter @marketplace/web test:integration",
+    "env:staging": "node scripts/create-staging-env.mjs"
   },
   "devDependencies": {
     "@marketplace/config": "workspace:*",

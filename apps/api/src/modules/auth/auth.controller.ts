@@ -10,6 +10,7 @@ import {
 } from '@marketplace/contracts';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
+import { clientIp } from '../../common/client-ip.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import { ENV, type Env } from '../../config/env.js';
 import { DatabaseService } from '../../database/database.service.js';
@@ -22,10 +23,6 @@ import {
 } from './session.guard.js';
 
 const ACCEPTED = { message: 'Si los datos son correctos, recibirás un correo en unos minutos.' };
-const meta = (request: Request): RequestMeta => ({
-  ip: request.ip ?? 'desconocida',
-  userAgent: request.get('user-agent'),
-});
 
 @Controller('auth')
 export class AuthController {
@@ -35,13 +32,20 @@ export class AuthController {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
+  private meta(request: Request): RequestMeta {
+    return {
+      ip: clientIp(request, this.env.PROXY_SHARED_SECRET),
+      userAgent: request.get('user-agent'),
+    };
+  }
+
   @Post('register')
   @HttpCode(202)
   async register(
     @Body(new ZodPipe(registerSchema)) body: z.infer<typeof registerSchema>,
     @Req() request: Request,
   ) {
-    await this.auth.register(body, meta(request));
+    await this.auth.register(body, this.meta(request));
     return ACCEPTED;
   }
 
@@ -57,7 +61,7 @@ export class AuthController {
     @Body(new ZodPipe(emailSchema)) body: z.infer<typeof emailSchema>,
     @Req() request: Request,
   ) {
-    await this.auth.resendVerification(body.email, meta(request));
+    await this.auth.resendVerification(body.email, this.meta(request));
     return ACCEPTED;
   }
 
@@ -68,7 +72,7 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const session = await this.auth.login(body.email, body.password, meta(request));
+    const session = await this.auth.login(body.email, body.password, this.meta(request));
     setSessionCookie(response, this.env, session.token, session.expiresAt);
     return { twoFactor: session.twoFactor };
   }
@@ -112,7 +116,7 @@ export class AuthController {
     @Body(new ZodPipe(emailSchema)) body: z.infer<typeof emailSchema>,
     @Req() request: Request,
   ) {
-    await this.auth.forgotPassword(body.email, meta(request));
+    await this.auth.forgotPassword(body.email, this.meta(request));
     return ACCEPTED;
   }
 
