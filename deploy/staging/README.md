@@ -3,12 +3,12 @@
 Ambiente de pruebas con datos ficticios. No es producción: no hay copias externas ni alta
 disponibilidad, y el servidor es compartido de forma temporal (D-03, documento 08).
 
-| Parte                   | Dónde                                                       | Dominio                              |
-| ----------------------- | ----------------------------------------------------------- | ------------------------------------ |
-| Web (Next.js)           | Vercel Pro                                                  | `staging-marketplace.juanfe.dev`     |
-| API (NestJS)            | VPS de Vultr en Miami, con Dokploy                          | `api-staging-marketplace.juanfe.dev` |
-| PostgreSQL 18 + PostGIS | Mismo VPS, contenedor propio, sin puertos publicados        | —                                    |
-| Correo                  | Proveedor SMTP por el puerto 587, solo a la lista permitida | —                                    |
+| Parte                   | Dónde                                                   | Dominio                              |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------ |
+| Web (Next.js)           | Vercel Pro                                              | `staging-marketplace.juanfe.dev`     |
+| API (NestJS)            | VPS de Vultr en Miami, con Dokploy                      | `api-staging-marketplace.juanfe.dev` |
+| PostgreSQL 18 + PostGIS | Mismo VPS, contenedor propio, sin puertos publicados    | —                                    |
+| Correo                  | Resend por SMTP (puerto 465), solo a la lista permitida | —                                    |
 
 ## Cómo fluye una petición
 
@@ -42,8 +42,17 @@ encima del firewall.
 1. En Cloudflare, crea `A dokploy.juanfe.dev → 45.32.173.2` (o el nombre que prefieras), en **DNS only**.
 2. En Dokploy → Settings → Web Server, asigna ese dominio con HTTPS (Let's Encrypt).
 3. Comprueba que entras por `https://dokploy.juanfe.dev`.
-4. Cierra el puerto 3000 hacia fuera. Afecta al otro proyecto del servidor: hazlo cuando puedas
-   revisar que sigue funcionando.
+4. Cierra el puerto 3000 hacia fuera. Traefik llega al panel por la red interna
+   (`http://dokploy:3000` en `/etc/dokploy/traefik/dynamic/dokploy.yml`), así que basta con quitar
+   la publicación del servicio:
+
+   ```sh
+   docker service update --publish-rm published=3000,target=3000,mode=host dokploy
+   # Deshacer: docker service update --publish-add published=3000,target=3000,mode=host dokploy
+   ```
+
+   Tras cada actualización de Dokploy, comprueba que no volvió a publicarse:
+   `docker service inspect dokploy --format '{{json .Endpoint.Ports}}'` debe dar `[]` o `null`.
 
 La clave de la API de Dokploy que usa GitHub (paso 6) solo se envía por HTTPS; el flujo se niega
 a usar una URL `http://`.
@@ -66,7 +75,9 @@ pnpm env:staging
 Crea `.env.staging` (Dokploy) y `.env.staging.vercel` (Vercel) con contraseñas aleatorias. Ambos
 están ignorados por git. Completa en `.env.staging`:
 
-- `SMTP_URL` y `MAIL_FROM`, con los datos del proveedor de correo.
+- `SMTP_URL` y `MAIL_FROM`: con Resend, `smtps://resend:CLAVE_DE_RESEND@smtp.resend.com:465` (la
+  clave, de tipo _Sending access_ y restringida al dominio) y un remitente del dominio verificado en
+  Resend (`juanfe.dev`). Es `smtps://`: el puerto 465 cifra desde el inicio.
 - `MAIL_ALLOWED_RECIPIENTS`: los correos (o `@dominios`) que pueden recibir correo de staging.
 
 Guarda una copia segura: si se pierde `.env.staging`, las contraseñas de la base solo se
@@ -75,7 +86,8 @@ recuperan cambiándolas.
 ### 4. Proyecto en Dokploy (tú)
 
 1. Crea un proyecto **separado** del otro proyecto del servidor, por ejemplo `marketplace-staging`.
-2. Añade un servicio **Compose** con origen **Git**: `https://github.com/Jf08ml/marketplace-local.git`,
+2. Añade un servicio **Compose**, de tipo **Docker Compose** (no _Stack_: Swarm ignora
+   `mem_limit` y la espera a las migraciones), con origen **Git**: `https://github.com/Jf08ml/marketplace-local.git`,
    rama `main`, ruta `deploy/staging/compose.yaml`. Desactiva el autodespliegue: lo dispara GitHub
    cuando las imágenes ya están publicadas.
 3. En **Environment**, pega el contenido de `.env.staging`.
@@ -105,6 +117,12 @@ En el repositorio → Settings → Environments → crea `staging` con estos sec
 | `DOKPLOY_COMPOSE_ID` | El identificador del servicio Compose (aparece en su URL en Dokploy) |
 
 Sin estos secretos el flujo publica las imágenes y avisa de que el despliegue queda manual.
+
+Guárdalos con `gh secret set NOMBRE --env staging`, que pide el valor sin dejarlo en el historial.
+La clave de Dokploy no se puede limitar a un servicio: puede lo mismo que tu usuario del panel. Por
+eso solo vive en este secreto y se crea con caducidad. Cuando caduque, el paso «Redesplegar en
+Dokploy» falla: genera otra, repite `gh secret set DOKPLOY_API_KEY --env staging` y borra la vieja.
+El flujo usa la API (`x-api-key`), no el _Webhook URL_ del servicio.
 
 ### 7. Comprobar
 
