@@ -1,6 +1,7 @@
 # Marketplace local
 
-Marketplace de productos y servicios para Neiva. En desarrollo: Sprint 1.
+Marketplace de productos y servicios para Neiva. Sprint 1 terminado en lo técnico; sigue el Sprint 2
+([estado](docs/07-roadmap-sprints.md)).
 
 ## Requisitos
 

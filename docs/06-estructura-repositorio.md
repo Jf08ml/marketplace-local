@@ -1,6 +1,6 @@
 # 06. Estructura del repositorio
 
-**Estado:** aprobado por el fundador el 21 de diciembre de 2026. La base del monorepo se creó en el Sprint 1; las carpetas de módulos aparecen a medida que se implementan.
+**Estado:** aprobado por el fundador el 21 de diciembre de 2026. La base del monorepo se creó en el Sprint 1; las carpetas de módulos aparecen a medida que se implementan. El árbol muestra el destino: al cierre del Sprint 1 aún no existen `worker.ts`, `seeds/`, `e2e/`, `docs/adr/` ni `docs/operacion/`, y de los módulos solo están `auth`, `mail` y `health`.
 
 ## 1. ¿Conviene un monorepo?
 
@@ -38,10 +38,11 @@ marketplace-local/
 │   │   │   ├── common/                 # Errores, permisos, paginación
 │   │   │   ├── database/
 │   │   │   │   ├── schema/             # Un archivo por módulo
-│   │   │   │   ├── pools/              # public, user, platform, worker, auth
-│   │   │   │   └── contexts.ts         # Entradas únicas: cuenta, panel, plataforma y tarea
+│   │   │   │   └── database.service.ts # Cinco conexiones y entradas únicas por contexto
 │   │   │   └── modules/
-│   │   │       ├── identity/
+│   │   │       ├── auth/               # Módulo identity del documento 03
+│   │   │       ├── mail/
+│   │   │       ├── health/
 │   │   │       ├── organizations/
 │   │   │       ├── businesses/
 │   │   │       ├── territory/
@@ -59,7 +60,7 @@ marketplace-local/
 │   │   ├── migrations/                 # SQL versionado: tablas, RLS y funciones
 │   │   ├── seeds/                      # Roles, categorías, territorio y demo
 │   │   └── test/
-│   │       ├── integration/
+│   │       ├── *.test.ts               # Integración: cuentas y salud
 │   │       └── isolation/              # Acceso cruzado
 │   └── web/
 │       ├── public/
@@ -80,7 +81,7 @@ marketplace-local/
 │   └── config/
 ├── docs/
 │   ├── adr/                            # Decisiones posteriores
-│   ├── pruebas/                        # Informes de pruebas técnicas (S1-07: Mapbox)
+│   ├── pruebas/                        # Informes de pruebas técnicas (Mapbox, aislamiento)
 │   └── operacion/                      # Despliegue y recuperación
 ├── deploy/staging/                     # Compose para Dokploy y guía de staging
 ├── .github/workflows/                  # ci.yml y staging.yml
@@ -104,7 +105,7 @@ modules/catalog/
 ```
 
 - El controlador no consulta la base de datos; el repositorio no decide reglas.
-- Otros módulos solo importan desde `index.ts`; una regla de ESLint lo comprueba.
+- Otros módulos solo importan desde `index.ts`. La regla de ESLint que lo comprueba está pendiente: se añade con el primer módulo de negocio (S2-01).
 - No se crean interfaces para cada clase ni capas vacías. Se abstraen solo mapa, archivos y correo.
 
 ## 4. Frontend
@@ -136,7 +137,7 @@ Código, tablas y API en inglés. Interfaz, rutas visibles y documentación en e
 
 - `contracts` contiene esquemas de entrada y salida, estados, permisos y límites.
 - La web los usa para ayudar al usuario; la API **siempre** vuelve a validar.
-- La API genera OpenAPI a partir de los mismos esquemas; la herramienta concreta se elige en el Sprint 1.
+- La API genera OpenAPI a partir de los mismos esquemas; la herramienta no se eligió en el Sprint 1; se decide en S2-01, con las primeras rutas de negocio.
 - `contracts` no puede importar NestJS, React, Drizzle ni variables de entorno.
 - Las reglas que necesitan datos, como el límite de publicaciones, quedan solo en la API.
 
@@ -150,9 +151,9 @@ Código, tablas y API en inglés. Interfaz, rutas visibles y documentación en e
 | Grupo | Ejemplos |
 |---|---|
 | Base de datos | `DATABASE_URL_PUBLIC`, `_USER`, `_PLATFORM`, `_WORKER`, `_AUTH`, `_OWNER` |
-| Aplicación | `APP_URL`, `API_INTERNAL_URL`, `SESSION_SECRET`, `VISITOR_HASH_SECRET` |
+| Aplicación | `WEB_ORIGIN`, `API_INTERNAL_URL`, `AUTH_ENCRYPTION_KEY`; `VISITOR_HASH_SECRET` (con la analítica) |
 | Archivos | `S3_ENDPOINT`, `S3_BUCKET_PUBLIC`, `S3_BUCKET_PRIVATE` y credenciales |
-| Externos | `NEXT_PUBLIC_MAP_TOKEN`, `EMAIL_API_KEY` |
+| Externos | `NEXT_PUBLIC_MAPBOX_TOKEN`, `SMTP_URL`, `MAIL_FROM` |
 
 `DATABASE_URL_OWNER` solo está disponible durante las migraciones, nunca en web, API o worker. El token del mapa se restringe por dominio.
 
@@ -172,8 +173,9 @@ Los datos de demostración nunca se ejecutan en producción.
 | Ubicación | Herramienta propuesta |
 |---|---|
 | Junto al código (`*.spec.ts`) | Vitest |
-| `apps/api/test/integration` e `isolation` | Vitest + PostgreSQL en contenedor |
-| `apps/web/e2e` | Playwright |
+| `apps/api/test` y `apps/api/test/isolation` | Vitest + PostgreSQL en contenedor |
+| `apps/web/test` | Vitest contra la web compilada |
+| `apps/web/e2e` (S6-01) | Playwright |
 
 En cada cambio: formato, lint, tipos, unitarias, integración, aislamiento y compilación. E2E en `main` y antes de publicar.
 
@@ -183,7 +185,9 @@ En cada cambio: formato, lint, tipos, unitarias, integración, aislamiento y com
 - Cada decisión importante posterior va en `docs/adr/NNNN-titulo.md`: contexto, decisión y consecuencias.
 - Un cambio de estados o tablas actualiza los documentos 04 y 05 en el mismo commit.
 
-## 11. Scripts previstos
+## 11. Scripts
+
+`db:seed` y `test:e2e` aún no existen.
 
 | Comando | Uso |
 |---|---|
@@ -191,7 +195,7 @@ En cada cambio: formato, lint, tipos, unitarias, integración, aislamiento y com
 | `pnpm db:up` · `db:migrate` · `db:seed` | Base local |
 | `pnpm db:reset` | Recrear solo la base local; se niega en otros ambientes |
 | `pnpm check` | Formato, lint y tipos |
-| `pnpm test` · `test:integration` · `test:e2e` | Pruebas |
+| `pnpm test` · `test:integration` · `test:web` · `test:e2e` | Pruebas |
 | `pnpm build` | Compilación completa |
 
 **Entorno observado en este equipo:** Node.js 24.21, pnpm 10.22 y Docker 29.8. Docker Desktop debe estar abierto para usar la base local.

@@ -14,12 +14,12 @@
 | RT-04 | Contexto de una petición pasa a otra | B | A | `set_config` local a la transacción y ayudante único | Prueba de reutilización fallida |
 | RT-05 | Búsqueda irrelevante o lenta | M | A | Consultas reales, sinónimos y medición | p95 > 500 ms |
 | RT-06 | Drizzle cambia al salir la 1.0 | A | M | Versión fija y migración planificada | Fin de soporte de 0.x |
-| RT-07 | Integración de autenticación más difícil | M | M | Prueba limitada a 8 horas | Límite superado |
+| RT-07 | Integración de autenticación más difícil | M | M | Prueba limitada a 8 horas. **Cerrado:** implementación propia (D-02) | Límite superado |
 | RT-08 | Memoria insuficiente al procesar imágenes o XLSX | M | M | Límites, concurrencia de 1 y worker separado | Reinicios |
 | RT-09 | Tareas repetidas | M | M | Idempotencia | Correos o filas duplicadas |
 | RT-10 | Una función `SECURITY DEFINER` omite un permiso | M | A | Lista cerrada, revisión y prueba por actor; sin `EXECUTE` a `PUBLIC` | Prueba negativa fallida |
-| RT-11 | Las funciones de transición toman más tiempo del estimado (6–10 h) | M | M | Medir en S1-03; reserva del Sprint 5 y aplazar reseñas | Más de 2 h por función compleja |
-| RT-12 | El alojamiento limita roles o permisos necesarios | B | A | Probar los cinco roles en staging durante el Sprint 1 | Error al crear roles o conceder permisos |
+| RT-11 | Las funciones de transición toman más tiempo del estimado (6–10 h) | M | M | No se midió en S1-03, porque aún no había transiciones complejas; medir en S2-01. Reserva del Sprint 5 y aplazar reseñas | Más de 2 h por función compleja |
+| RT-12 | El alojamiento limita roles o permisos necesarios | B | A | En staging los cinco roles se crearon y conectan. Repetir en el proveedor de producción (S5-07) | Error al crear roles o conceder permisos |
 | RT-13 | Productos sin código duplicados u omitidos por coincidencia | M | M | Omitir por defecto, explicar el motivo y recomendar códigos | Más de 5% de filas omitidas por error |
 
 ## 2. Riesgos comerciales
@@ -74,7 +74,8 @@ El worker solo accede al alcance de la tarea en curso. La plataforma consulta da
 | RS-07 | Robo de cuenta de plataforma | B | A | Segundo factor, sesiones cortas y auditoría |
 | RS-08 | Copia masiva de teléfonos o listados | A | M | Límites y teléfono entregado al tocar contacto |
 | RS-09 | Clics o vistas falsos | M | M | Límite, descarte de repeticiones y métricas orientativas |
-| RS-10 | Worker comprometido por un archivo malicioso | B | A | Credencial propia, alcance por tarea y sin datos privados o legales |
+| RS-10 | Worker comprometido por un archivo malicioso | B | A | Credencial propia, alcance por tarea y sin datos privados o legales. **Por corregir en S2-05:** hoy podría reactivar tareas de otras organizaciones ([H-1](pruebas/s1-09-aislamiento.md#hallazgos)) |
+| RS-12 | Inyección SQL en la conexión del panel: RLS confía en el usuario que envía la API | B | A | Consultas parametrizadas, `DatabaseService` como única entrada y sin `sql.raw` con datos recibidos |
 | RS-11 | Un enlace temporal de foto se comparte | M | M | Vigencia de 5 minutos |
 
 RS-08 reduce la extracción, pero no la impide: el teléfono comercial es información pública.
@@ -121,9 +122,9 @@ El [Decreto 090 de 2018](https://www.funcionpublica.gov.co/eva/gestornormativo/n
 
 | Dependencia | Necesaria para | Estado | Alternativa |
 |---|---|---|---|
-| Alojamiento y PostgreSQL | Sprint 1 | Sin contratar | Neon o Supabase |
+| Alojamiento y PostgreSQL | Sprint 1 | Staging en uso: Vercel y VPS con Dokploy (D-03). Producción sin contratar (D-03b) | Neon o Supabase |
 | Mapbox | Sprint 1 | Cuenta y token creados; prueba con 3 de 20 lugares, 3/3 correctos ([S1-07](pruebas/s1-07-mapbox-neiva.md)). Completar los 20 antes de S4-01 | Google Maps |
-| Correo transaccional | Sprint 1 | Sin contratar | Otro proveedor compatible |
+| Correo transaccional | Sprint 1 | Resend en uso en staging, solo a destinatarios permitidos | Otro proveedor compatible |
 | Datos de barrios | Sprint 2 | **Sin fuente confirmada** | Lista manual con centros aproximados |
 | Almacenamiento S3 | Sprint 2 | Sin contratar | Otro proveedor S3 |
 | Marca y dominio | Sprint 5 | Pendiente | Nombre provisional solo en staging |

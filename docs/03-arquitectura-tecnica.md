@@ -1,6 +1,6 @@
 # 03. Arquitectura técnica
 
-**Estado:** aprobado por el fundador el 21 de diciembre de 2026. Las reglas de acceso de la sección 7 se probaron con un modelo reducido en una base temporal (33 comprobaciones correctas). En el Sprint 1 se probaron la base de organizaciones, cuentas, worker y plataforma en PostgreSQL 18 con conexiones reales. Las reglas de solicitudes y archivos se probarán al crear sus tablas, y todas deben repetirse en el proveedor.
+**Estado:** aprobado por el fundador el 21 de diciembre de 2026. Las reglas de acceso de la sección 7 se probaron con un modelo reducido en una base temporal (33 comprobaciones correctas). En el Sprint 1 se probaron la base de organizaciones, cuentas, worker y plataforma en PostgreSQL 18 con conexiones reales ([informe de aislamiento](pruebas/s1-09-aislamiento.md)). Las reglas de solicitudes y archivos se probarán al crear sus tablas, y todas deben repetirse en el proveedor.
 
 ## 1. Vista general
 
@@ -79,7 +79,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 
 - Cada petición pasa por: identificador de petición → límite de uso → sesión → organización activa → permiso → validación Zod → servicio.
 - Errores con formato único (`application/problem+json`): código, mensaje, campo y `requestId`.
-- Paginación por cursor. Prefijo `/api/v1`.
+- Paginación por cursor. Prefijo `/api/v1` para las rutas de negocio; las de cuenta y salud, ya creadas, no llevan versión (`/api/auth`, `/api/health`).
 - Operaciones sensibles a reintentos (crear solicitud, aceptar cotización) reciben `Idempotency-Key`.
 
 ### Contratos iniciales
@@ -187,7 +187,7 @@ GRANT SELECT ON pub.listings TO app_public;
 SELECT set_config('app.user_id', $1, true), set_config('app.org_id', $2, true);
 
 CREATE FUNCTION app.current_org_id() RETURNS uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
   SELECT m.organization_id
   FROM public.memberships m
   JOIN public.organizations o ON o.id = m.organization_id
@@ -272,7 +272,8 @@ El worker procesa archivos no confiables, así que se diseña suponiendo que pod
 - **Sin acceso** a autenticación, datos legales, datos privados de solicitudes ni auditoría.
 - En `jobs` puede leer y cambiar solo estado, intentos y bloqueo. No puede cambiar organización ni sujeto.
 - Las tareas se crean con funciones específicas, como `enqueue_import` o `enqueue_media`, que comprueban que el recurso pertenece a quien la solicita.
-- **Riesgo residual:** un worker comprometido podría usar el alcance de otra tarea que esté `RUNNING` en ese momento. Se limita con concurrencia baja y una credencial exclusiva.
+- **Riesgo abierto (H-1 del [informe](pruebas/s1-09-aislamiento.md), por corregir en S2-05):** con el permiso actual para cambiar `status`, un worker comprometido podría poner en `RUNNING` cualquier tarea, incluso terminada, y usar su alcance. Propuesta: cambiar el estado solo mediante funciones con transiciones válidas.
+- **Riesgo residual tras corregirlo:** podría usar el alcance de tareas en cola o en ejecución. Se limita con concurrencia baja y una credencial exclusiva.
 
 Los correos con enlaces de acceso (verificación, recuperación e invitación) los envía directamente la API. Así el token original nunca se guarda en `jobs`.
 
@@ -296,6 +297,8 @@ Las funciones con motivo guardan la auditoría **en la misma transacción** en q
 La matriz completa por tabla está en el [modelo de datos](04-modelo-datos.md#14-matriz-de-acceso-y-rls).
 
 ### 7.7 Pruebas obligatorias
+
+Lo cubierto y lo pendiente al cierre del Sprint 1 está en el [informe de aislamiento](pruebas/s1-09-aislamiento.md).
 
 - **Organizaciones:** leer, crear, editar y borrar datos ajenos; sin contexto; membresía revocada; conexión reutilizada.
 - **Público:** ningún acceso a tablas; columnas exactas de cada vista.
