@@ -21,7 +21,7 @@ import {
   users,
   verificationTokens,
 } from '../../database/schema/index.js';
-import { Mailer, type MailMessage } from '../mail/mailer.js';
+import { Mailer, type MailMessage } from '../mail/index.js';
 import {
   backupCodes,
   decrypt,

@@ -1,4 +1,4 @@
-import type { MailMessage } from '../mail/mailer.js';
+import type { MailMessage } from '../mail/index.js';
 
 // El token va después de # para que no llegue a registros de servidores ni a la cabecera Referer.
 const link = (origin: string, path: string, token: string) => `${origin}${path}#token=${token}`;

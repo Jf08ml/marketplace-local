@@ -36,6 +36,20 @@
       "when": 1797890888708,
       "tag": "0004_auth_access",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797973997787,
+      "tag": "0005_organization_legal_info",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797974002174,
+      "tag": "0006_organization_access",
+      "breakpoints": true
     }
   ]
 }

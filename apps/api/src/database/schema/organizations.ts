@@ -1,4 +1,5 @@
 import {
+  LEGAL_DOCUMENT_TYPES,
   MEMBERSHIP_STATUSES,
   ORGANIZATION_STATUSES,
   ORGANIZATION_TYPES,
@@ -45,6 +46,30 @@ export const organizations = pgTable(
           and ${t.programStartedAt} is not null and ${t.programEndsAt} is not null
           and ${t.programEndsAt} > ${t.programStartedAt})`,
     ),
+  ],
+);
+
+/** Registro mínimo del artículo 53 de la Ley 1480. La ciudad de notificación llega con el territorio (S2-02). */
+export const organizationLegalInfo = pgTable(
+  'organization_legal_info',
+  {
+    organizationId: uuid()
+      .primaryKey()
+      .references(() => organizations.id),
+    legalName: text().notNull(),
+    documentType: text({ enum: LEGAL_DOCUMENT_TYPES }).notNull(),
+    documentNumber: text().notNull(),
+    notificationAddress: text().notNull(),
+    phone: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique('organization_legal_info_document_unique').on(t.documentType, t.documentNumber),
+    check('organization_legal_info_type_check', oneOf(t.documentType, LEGAL_DOCUMENT_TYPES)),
+    // Ya normalizado: sin puntos, espacios ni guiones, para que la unicidad sea real.
+    check('organization_legal_info_number_check', sql`${t.documentNumber} ~ '^[A-Z0-9]{5,20}$'`),
+    check('organization_legal_info_phone_check', sql`${t.phone} ~ '^\\+[1-9][0-9]{7,14}$'`),
   ],
 );
 

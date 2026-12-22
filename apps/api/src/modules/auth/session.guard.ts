@@ -64,7 +64,10 @@ export class SessionGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<Request>();
+    const http = context.switchToHttp();
+    const request = http.getRequest<Request>();
+    // Ningún intermediario debe guardar respuestas privadas.
+    http.getResponse<Response>().setHeader('Cache-Control', 'no-store');
     const token = readCookie(request, sessionCookieName(this.env));
     const session = token ? await this.auth.resolveSession(token) : null;
     if (!session) throw new UnauthorizedException('Inicia sesión para continuar.');

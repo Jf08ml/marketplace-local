@@ -91,6 +91,10 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `POST /v1/public/events` | Público limitado | Vistas y contactos |
 | `POST /v1/service-requests` | Usuario | Crear solicitud |
 | `POST /v1/service-requests/:id/quotes/:quoteId/accept` | Solicitante | Aceptar cotización |
+| `GET` · `POST /v1/orgs` | Usuario | Organizaciones propias y alta (S2-01) |
+| `GET /v1/orgs/:orgId` · `/members` | Miembro | Organización, rol, permisos y equipo (S2-01) |
+| `GET /v1/orgs/:orgId/legal-info` | `org.manage` | Datos legales (S2-01) |
+| `PATCH /v1/orgs/:orgId/members/:id` · `POST .../:id/revoke` | `members.manage` | Cambiar rol y retirar (S2-01) |
 | `POST /v1/orgs/:orgId/businesses` | `business.manage` | Crear negocio |
 | `POST /v1/orgs/:orgId/businesses/:id/verification` | `business.manage` | Enviar a verificación |
 | `POST /v1/orgs/:orgId/listings` · `PATCH .../:id` | `listings.edit` | Crear y editar |
@@ -101,6 +105,11 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `/v1/admin/*` | Administrador de plataforma | Verificación, moderación y operación |
 
 Los estados cambian mediante acciones explícitas, no con un `PATCH status`.
+
+**Reglas desde S2-01:**
+- Toda ruta con `:orgId` lleva `@OrganizationAccess(permiso)`. Una organización ajena, suspendida o inexistente responde 404; una propia sin permiso, 403.
+- Las funciones SQL lanzan `MP403`, `MP404` o `MP409` con un código; cada módulo lo traduce a un texto.
+- **OpenAPI:** `@nestjs/swagger` 12, que lee directamente los esquemas Zod de `contracts`. Se consulta en `/api/docs`, solo en desarrollo.
 
 ### 5.1 ORM: Drizzle frente a Prisma
 
@@ -237,6 +246,8 @@ El proveedor aceptado lee dirección y teléfono solo en `ACCEPTED`, `IN_PROGRES
 
 | Función | Quién | Efecto atómico |
 |---|---|---|
+| `create_organization` | Usuario, desde su cuenta | Organización, datos legales, propietario y auditoría |
+| `change_member_role`, `revoke_member` | `members.manage`; propietarios, solo otro propietario | Membresía y auditoría; siempre queda un propietario activo |
 | `submit_service_request` | Cliente | Solicitud, datos privados, fotos, destinatarios, avisos |
 | `cancel_service_request` | Cliente o proveedor aceptado | Estado, historial, cierre de cotizaciones y destinatarios |
 | `mark_request_viewed`, `decline_request` | Destinatario | Estado del destinatario |

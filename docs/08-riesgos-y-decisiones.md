@@ -18,7 +18,7 @@
 | RT-08 | Memoria insuficiente al procesar imágenes o XLSX | M | M | Límites, concurrencia de 1 y worker separado | Reinicios |
 | RT-09 | Tareas repetidas | M | M | Idempotencia | Correos o filas duplicadas |
 | RT-10 | Una función `SECURITY DEFINER` omite un permiso | M | A | Lista cerrada, revisión y prueba por actor; sin `EXECUTE` a `PUBLIC` | Prueba negativa fallida |
-| RT-11 | Las funciones de transición toman más tiempo del estimado (6–10 h) | M | M | No se midió en S1-03, porque aún no había transiciones complejas; medir en S2-01. Reserva del Sprint 5 y aplazar reseñas | Más de 2 h por función compleja |
+| RT-11 | Las funciones de transición toman más tiempo del estimado (6–10 h) | M | M | S2-01 escribió tres funciones con bloqueo, permisos y auditoría sin bloquear la tarea, pero sin registrar horas; las de solicitudes son más complejas. Anotar horas en S2-03. Reserva del Sprint 5 y aplazar reseñas | Más de 2 h por función compleja |
 | RT-12 | El alojamiento limita roles o permisos necesarios | B | A | En staging los cinco roles se crearon y conectan. Repetir en el proveedor de producción (S5-07) | Error al crear roles o conceder permisos |
 | RT-13 | Productos sin código duplicados u omitidos por coincidencia | M | M | Omitir por defecto, explicar el motivo y recomendar códigos | Más de 5% de filas omitidas por error |
 

@@ -114,6 +114,10 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 **Decisión comercial:** confirmar o ajustar categorías con las entrevistas disponibles.
 **Riesgo:** datos territoriales incompletos. Alternativa: lista de barrios con centro aproximado, sin límites.
 
+#### Avance
+
+- **S2-01, terminada el 22 de diciembre de 2026:** alta con datos legales, organizaciones propias, equipo, cambio de rol y retiro, con 404 ante organizaciones ajenas. Es solo API y base de datos: las pantallas van en S2-07. Quedan fuera las invitaciones (S2-12) y el cierre de la organización, que depende de qué pase con sus negocios (S2-03).
+
 #### Preparación del Sprint 2
 
 **Orden propuesto:** S2-01 → S2-02 → S2-07 → S2-03 → S2-04 → S2-05 → S2-06 → S2-12. Las pruebas de S2-08 se escriben junto con cada tabla, no al final. Las entrevistas (S1-08 y S2-09) van en paralelo.
@@ -126,7 +130,8 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 | S2-09 | Terminar S1-08 | Fundador |
 
 **Incluido por el cierre del Sprint 1:**
-- S2-01: respuesta 404 ante una organización ajena (CA-05), herramienta de OpenAPI y regla de importación entre módulos. También se mide el tiempo de las funciones de transición (RT-11).
+- S2-01: respuesta 404 ante una organización ajena (CA-05), herramienta de OpenAPI y regla de importación entre módulos. **Hecho.**
+- S2-02: añadir la ciudad de notificación a los datos legales, obligatoria.
 - S2-05: impedir que el worker reactive tareas terminadas ([H-1](pruebas/s1-09-aislamiento.md#hallazgos)), con su prueba. No tiene horas propias; si no cabe en las 7 previstas, usa la reserva.
 
 ### Sprint 3 · Semanas 5–6 · Publicar y buscar

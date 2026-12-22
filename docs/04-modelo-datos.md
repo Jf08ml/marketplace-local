@@ -181,6 +181,8 @@ Implementadas en el Sprint 1 (migraciones `0003` y `0004`). `provider` admite po
 
 Estos campos cubren el registro mínimo que exige el artículo 53 de la Ley 1480.
 
+Implementada en S2-01 (migraciones `0005` y `0006`) **sin `notification_city_id`**, porque las ciudades se crean en S2-02; esa tarea debe añadir el campo como obligatorio. El número se guarda sin puntos, espacios ni guiones, y el NIT sin dígito de verificación. Si alguien escribe ese dígito sin guion no se puede distinguir del número, así que la pantalla debe pedirlo aparte.
+
 **`roles`, `permissions`, `role_permissions`** — catálogos del sistema
 
 | Tabla | Campos | Reglas |

@@ -1,6 +1,6 @@
 # 06. Estructura del repositorio
 
-**Estado:** aprobado por el fundador el 21 de diciembre de 2026. La base del monorepo se creó en el Sprint 1; las carpetas de módulos aparecen a medida que se implementan. El árbol muestra el destino: al cierre del Sprint 1 aún no existen `worker.ts`, `seeds/`, `e2e/`, `docs/adr/` ni `docs/operacion/`, y de los módulos solo están `auth`, `mail` y `health`.
+**Estado:** aprobado por el fundador el 21 de diciembre de 2026. La base del monorepo se creó en el Sprint 1; las carpetas de módulos aparecen a medida que se implementan. El árbol muestra el destino: al cierre del Sprint 1 aún no existen `worker.ts`, `seeds/`, `e2e/`, `docs/adr/` ni `docs/operacion/`, y de los módulos solo están `auth`, `mail`, `health` y, desde S2-01, `organizations`.
 
 ## 1. ¿Conviene un monorepo?
 
@@ -105,7 +105,7 @@ modules/catalog/
 ```
 
 - El controlador no consulta la base de datos; el repositorio no decide reglas.
-- Otros módulos solo importan desde `index.ts`. La regla de ESLint que lo comprueba está pendiente: se añade con el primer módulo de negocio (S2-01).
+- Otros módulos solo importan desde `index.ts`. Una regla de ESLint lo comprueba.
 - No se crean interfaces para cada clase ni capas vacías. Se abstraen solo mapa, archivos y correo.
 
 ## 4. Frontend
@@ -137,7 +137,7 @@ Código, tablas y API en inglés. Interfaz, rutas visibles y documentación en e
 
 - `contracts` contiene esquemas de entrada y salida, estados, permisos y límites.
 - La web los usa para ayudar al usuario; la API **siempre** vuelve a validar.
-- La API genera OpenAPI a partir de los mismos esquemas; la herramienta no se eligió en el Sprint 1; se decide en S2-01, con las primeras rutas de negocio.
+- La API genera OpenAPI a partir de los mismos esquemas; se usa `@nestjs/swagger` (documento 03, §5).
 - `contracts` no puede importar NestJS, React, Drizzle ni variables de entorno.
 - Las reglas que necesitan datos, como el límite de publicaciones, quedan solo en la API.
 

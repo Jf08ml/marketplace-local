@@ -15,7 +15,17 @@ export const base = [
       // Las consultas pasan por DatabaseService, que fija rol y contexto.
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: 'pg', message: 'Usa DatabaseService.' }] },
+        {
+          paths: [{ name: 'pg', message: 'Usa DatabaseService.' }],
+          // Un módulo usa lo que otro publica en index.ts, nunca sus archivos internos.
+          patterns: [
+            {
+              regex:
+                '^(\\.\\./)+(modules/)?(?!\\.\\.|common/|config/|database/)[^/]+/(?!index\\.js$)',
+              message: 'Importa desde el index.js del otro módulo.',
+            },
+          ],
+        },
       ],
     },
   },

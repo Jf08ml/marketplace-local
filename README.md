@@ -14,7 +14,7 @@ pnpm install
 pnpm env:create   # crea .env con contraseñas locales aleatorias
 pnpm db:up        # PostgreSQL + PostGIS (127.0.0.1:54329) y Mailpit
 pnpm db:migrate
-pnpm dev          # web en :3000 y API en :4000
+pnpm dev          # web en :3000 y API en :4000 (documentación en :4000/api/docs)
 ```
 
 ## Comprobar
