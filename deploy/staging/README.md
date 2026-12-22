@@ -80,9 +80,11 @@ recuperan cambiándolas.
    cuando las imágenes ya están publicadas.
 3. En **Environment**, pega el contenido de `.env.staging`.
 4. En **Domains**, añade `api-staging-marketplace.juanfe.dev` → servicio `api`, puerto `4000`, HTTPS.
-5. Las imágenes de GHCR deben poder descargarse: tras el primer flujo de `staging.yml`, en GitHub →
-   Packages, cambia `marketplace-local-api` y `marketplace-local-migrate` a públicas (el código ya
-   es público), o registra GHCR en Dokploy con un token de solo lectura.
+5. Las imágenes de GHCR ya son públicas (heredan la visibilidad del repositorio); Dokploy las
+   descarga sin credenciales.
+
+La API se une a la red `dokploy-network`, igual que las aplicaciones que Traefik ya publica en el
+servidor. La base de datos y la migración no la comparten.
 
 ### 5. Proyecto en Vercel (tú)
 

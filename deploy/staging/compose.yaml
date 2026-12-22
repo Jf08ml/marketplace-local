@@ -1,6 +1,8 @@
 # Staging en el VPS con Dokploy: PostgreSQL con PostGIS, migraciones y API.
 # La web va en Vercel. Las variables se definen en Dokploy (ver deploy/staging/README.md).
-# El dominio de la API se asigna en Dokploy → Domains (servicio api, puerto 4000).
+# El dominio de la API se asigna en Dokploy → Domains (servicio api, puerto 4000); Traefik la
+# alcanza por la red externa dokploy-network, que Dokploy ya crea en el servidor.
+# Para probarlo fuera del servidor: docker network create dokploy-network
 # Límites de memoria: el VPS es compartido y nada de esto debe quitar memoria al otro proyecto.
 
 x-database-urls: &database-urls
@@ -79,7 +81,16 @@ services:
       NODE_OPTIONS: --max-old-space-size=160
     expose:
       - '4000'
+    networks:
+      - default
+      # Red de Traefik: sin ella el dominio de la API no llega al contenedor.
+      # Solo la API la comparte; la base y la migración quedan en la red propia.
+      - dokploy-network
     mem_limit: 256m
 
 volumes:
   postgres-data:
+
+networks:
+  dokploy-network:
+    external: true
