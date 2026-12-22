@@ -1,6 +1,7 @@
-/** Textos para los códigos que lanzan las funciones de la migración 0006. */
+/** Textos para los códigos que lanzan las funciones de las migraciones 0006 y 0008. */
 export const ORGANIZATION_ERRORS: Record<string, string> = {
   ACCOUNT_REQUIRED: 'Tu cuenta no puede realizar esta acción.',
+  CITY_NOT_FOUND: 'Elige una ciudad de la lista.',
   // No revela quién registró el documento.
   DOCUMENT_ALREADY_REGISTERED:
     'No pudimos registrar la organización con ese documento. Escríbenos para revisarlo.',

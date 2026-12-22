@@ -33,6 +33,7 @@ export const createOrganizationSchema = z.object({
       documentType: z.enum(LEGAL_DOCUMENT_TYPES),
       documentNumber: z.string().trim().min(1).max(30),
       notificationAddress: z.string().trim().min(5).max(200),
+      notificationCityId: z.uuid(),
       phone: phoneSchema,
     })
     .transform((legal) => ({
@@ -63,6 +64,7 @@ export const legalInfoSchema = z.object({
   documentType: z.enum(LEGAL_DOCUMENT_TYPES),
   documentNumber: z.string(),
   notificationAddress: z.string(),
+  notificationCity: z.object({ id: z.uuid(), name: z.string(), department: z.string() }),
   phone: z.string(),
 });
 /** `email` llega nulo a quien no puede administrar miembros. */

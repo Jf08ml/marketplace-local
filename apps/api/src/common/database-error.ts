@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -7,6 +8,7 @@ import {
 
 /** Errores que las funciones SQL lanzan a propósito. El mensaje de la base es un código. */
 const EXCEPTIONS: Record<string, new (message: string) => HttpException> = {
+  MP400: BadRequestException,
   MP403: ForbiddenException,
   MP404: NotFoundException,
   MP409: ConflictException,

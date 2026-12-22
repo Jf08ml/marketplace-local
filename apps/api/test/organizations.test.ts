@@ -15,6 +15,7 @@ import { addMember, createUser, owner } from './isolation/fixtures.js';
 let app: NestExpressApplication;
 let base: string;
 let db: DatabaseService;
+let neivaId: string;
 
 interface Person {
   id: string;
@@ -57,6 +58,7 @@ const newOrganization = (documentNumber = String(randomInt(100_000_000, 999_999_
     documentType: 'NIT',
     documentNumber,
     notificationAddress: 'Dirección de prueba 1',
+    notificationCityId: neivaId,
     phone: '+573000000000',
   },
 });
@@ -97,6 +99,7 @@ beforeAll(async () => {
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
   db = app.get(DatabaseService);
+  neivaId = (await owner.query("select id from cities where code = '41001'")).rows[0].id;
 });
 
 afterAll(async () => {
@@ -146,6 +149,14 @@ describe('alta de organización', () => {
     const { status, json } = await api(await person(), 'POST', '', invalid);
     expect(status).toBe(400);
     expect(json.fields).toEqual(expect.arrayContaining(['legalInfo.phone']));
+  });
+
+  it('rechaza una ciudad que no existe y no deja restos', async () => {
+    const ana = await person();
+    const unknown = newOrganization();
+    unknown.legalInfo.notificationCityId = randomUUID();
+    expect((await api(ana, 'POST', '', unknown)).status).toBe(400);
+    expect((await api(ana, 'GET', '')).json.items).toEqual([]);
   });
 
   it('limita los intentos por cuenta', async () => {
@@ -214,6 +225,7 @@ describe('miembros y permisos', () => {
     expect((await api(ana, 'GET', `/${org}/legal-info`)).json).toMatchObject({
       documentType: 'NIT',
       legalName: 'Prueba S.A.S.',
+      notificationCity: { id: neivaId, name: 'Neiva', department: 'Huila' },
     });
     const read = (user: string, context: 'panel' | 'cuenta') => {
       const query = sql`select 1 from organization_legal_info`;
@@ -304,7 +316,7 @@ describe('miembros y permisos', () => {
     // El alta solo funciona desde la cuenta, no desde un panel.
     await run(
       ana.id,
-      sql`select app.create_organization('Otra', 'COMPANY', 'Otra', 'NIT', '900000001', 'Dirección', '+573000000000')`,
+      sql`select app.create_organization('Otra', 'COMPANY', 'Otra', 'NIT', '900000001', 'Dirección', ${neivaId}, '+573000000000')`,
     ).toMatchObject({ cause: { code: 'MP403' } });
   });
 

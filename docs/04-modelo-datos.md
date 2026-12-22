@@ -181,7 +181,7 @@ Implementadas en el Sprint 1 (migraciones `0003` y `0004`). `provider` admite po
 
 Estos campos cubren el registro mínimo que exige el artículo 53 de la Ley 1480.
 
-Implementada en S2-01 (migraciones `0005` y `0006`) **sin `notification_city_id`**, porque las ciudades se crean en S2-02; esa tarea debe añadir el campo como obligatorio. El número se guarda sin puntos, espacios ni guiones, y el NIT sin dígito de verificación. Si alguien escribe ese dígito sin guion no se puede distinguir del número, así que la pantalla debe pedirlo aparte.
+Implementada en S2-01 y completada con la ciudad en S2-02. El número se guarda sin puntos, espacios ni guiones, y el NIT sin dígito de verificación. Si alguien escribe ese dígito sin guion no se puede distinguir del número, así que la pantalla debe pedirlo aparte.
 
 **`roles`, `permissions`, `role_permissions`** — catálogos del sistema
 
@@ -246,6 +246,8 @@ El MVP no permite roles personalizados.
 | `neighborhoods` | city_id FK, name, slug, zone text?, center geography(Point,4326)?, boundary geography(MultiPolygon,4326)?, source text | `UNIQUE (city_id, slug)`; GiST en center y boundary |
 
 `source` registra el origen del dato. Los límites de barrios son opcionales hasta conseguir una fuente confiable.
+
+Implementadas en S2-02 (migraciones `0007` a `0010`), sin la columna `boundary`, que se añadirá si aparece esa fuente. `cities` contiene los 1.122 municipios y áreas del DANE para las direcciones de notificación; solo Neiva tiene `is_active`. Fuentes en [fuentes de datos](fuentes-de-datos.md).
 
 **`business_locations`** [T] — separa la **sucursal** (unidad que atiende) de la **ubicación** (lugar físico)
 
@@ -315,7 +317,7 @@ Una publicación funciona sin producto común ni inventario.
 | is_active | boolean | |
 | sort_order | integer | |
 
-Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger impide más de dos niveles. Si se desea separarlas en consultas, basta una vista `subcategories`.
+Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger impide más de dos niveles. Si se desea separarlas en consultas, basta una vista `subcategories`. Las categorías cargadas en S2-02 son **provisionales** hasta las entrevistas.
 
 **`products`** — catálogo común opcional, administrado por la plataforma
 

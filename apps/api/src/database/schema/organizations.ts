@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, id, instant, oneOf, updatedAt } from './columns.js';
 import { users } from './identity.js';
+import { cities } from './territory.js';
 
 export const organizations = pgTable(
   'organizations',
@@ -49,7 +50,7 @@ export const organizations = pgTable(
   ],
 );
 
-/** Registro mínimo del artículo 53 de la Ley 1480. La ciudad de notificación llega con el territorio (S2-02). */
+/** Registro mínimo del artículo 53 de la Ley 1480. */
 export const organizationLegalInfo = pgTable(
   'organization_legal_info',
   {
@@ -60,6 +61,9 @@ export const organizationLegalInfo = pgTable(
     documentType: text({ enum: LEGAL_DOCUMENT_TYPES }).notNull(),
     documentNumber: text().notNull(),
     notificationAddress: text().notNull(),
+    notificationCityId: uuid()
+      .notNull()
+      .references(() => cities.id),
     phone: text().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

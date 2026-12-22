@@ -88,6 +88,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 |---|---|---|
 | `GET /v1/public/search` | Público | Búsqueda con filtros y cursor |
 | `GET /v1/public/businesses/:slug` · `/listings/:slug` | Público | Páginas públicas |
+| `GET /v1/public/cities` · `/cities/:slug/neighborhoods` · `/categories` | Público | Catálogos para formularios y filtros (S2-02) |
 | `POST /v1/public/events` | Público limitado | Vistas y contactos |
 | `POST /v1/service-requests` | Usuario | Crear solicitud |
 | `POST /v1/service-requests/:id/quotes/:quoteId/accept` | Solicitante | Aceptar cotización |
@@ -108,7 +109,7 @@ Los estados cambian mediante acciones explícitas, no con un `PATCH status`.
 
 **Reglas desde S2-01:**
 - Toda ruta con `:orgId` lleva `@OrganizationAccess(permiso)`. Una organización ajena, suspendida o inexistente responde 404; una propia sin permiso, 403.
-- Las funciones SQL lanzan `MP403`, `MP404` o `MP409` con un código; cada módulo lo traduce a un texto.
+- Las funciones SQL lanzan `MP400`, `MP403`, `MP404` o `MP409` con un código; cada módulo lo traduce a un texto.
 - **OpenAPI:** `@nestjs/swagger` 12, que lee directamente los esquemas Zod de `contracts`. Se consulta en `/api/docs`, solo en desarrollo.
 
 ### 5.1 ORM: Drizzle frente a Prisma

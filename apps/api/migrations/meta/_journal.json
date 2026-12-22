@@ -50,6 +50,34 @@
       "when": 1797974002174,
       "tag": "0006_organization_access",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797978689297,
+      "tag": "0007_territory_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797978693240,
+      "tag": "0008_territory_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797978697309,
+      "tag": "0009_territory_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797980115015,
+      "tag": "0010_neiva_neighborhoods",
+      "breakpoints": true
     }
   ]
 }

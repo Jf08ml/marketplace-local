@@ -12,6 +12,9 @@ const problemSchema = z.object({
   requestId: z.string(),
 });
 
+/** Solo para respuestas leídas con acceso público (documento 03, §4). */
+export const PUBLIC_CACHE = 'public, max-age=300';
+
 /** Cuerpo validado con Zod y documentado con el mismo esquema. */
 export const ZodBody = (schema: z.ZodType) => Body({ schema, pipes: [new ZodPipe(schema)] });
 

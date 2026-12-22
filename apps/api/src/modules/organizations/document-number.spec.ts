@@ -9,6 +9,7 @@ const input = (documentType: string, documentNumber: string) => ({
     documentType,
     documentNumber,
     notificationAddress: 'Dirección de prueba 1',
+    notificationCityId: '01900000-0000-7000-8000-000000000000',
     phone: '+573000000000',
   },
 });

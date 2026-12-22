@@ -10,6 +10,8 @@ import type {
 import { eq, sql } from 'drizzle-orm';
 import type { Transaction } from '../../database/database.service.js';
 import {
+  cities,
+  departments,
   memberships,
   organizationLegalInfo,
   organizations,
@@ -58,7 +60,8 @@ export class OrganizationsRepository {
   async create(tx: Transaction, { name, type, legalInfo }: CreateOrganizationInput) {
     const { rows } = await tx.execute<{ id: string }>(sql`select app.create_organization(
       ${name}, ${type}, ${legalInfo.legalName}, ${legalInfo.documentType},
-      ${legalInfo.documentNumber}, ${legalInfo.notificationAddress}, ${legalInfo.phone}) as id`);
+      ${legalInfo.documentNumber}, ${legalInfo.notificationAddress}, ${legalInfo.notificationCityId},
+      ${legalInfo.phone}) as id`);
     return rows[0]!.id;
   }
 
@@ -70,8 +73,11 @@ export class OrganizationsRepository {
         documentNumber: organizationLegalInfo.documentNumber,
         notificationAddress: organizationLegalInfo.notificationAddress,
         phone: organizationLegalInfo.phone,
+        notificationCity: { id: cities.id, name: cities.name, department: departments.name },
       })
-      .from(organizationLegalInfo);
+      .from(organizationLegalInfo)
+      .innerJoin(cities, eq(cities.id, organizationLegalInfo.notificationCityId))
+      .innerJoin(departments, eq(departments.id, cities.departmentId));
     return row;
   }
 

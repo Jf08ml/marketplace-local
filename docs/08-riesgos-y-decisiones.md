@@ -125,7 +125,7 @@ El [Decreto 090 de 2018](https://www.funcionpublica.gov.co/eva/gestornormativo/n
 | Alojamiento y PostgreSQL | Sprint 1 | Staging en uso: Vercel y VPS con Dokploy (D-03). Producción sin contratar (D-03b) | Neon o Supabase |
 | Mapbox | Sprint 1 | Cuenta y token creados; prueba con 3 de 20 lugares, 3/3 correctos ([S1-07](pruebas/s1-07-mapbox-neiva.md)). Completar los 20 antes de S4-01 | Google Maps |
 | Correo transaccional | Sprint 1 | Resend en uso en staging, solo a destinatarios permitidos | Otro proveedor compatible |
-| Datos de barrios | Sprint 2 | **Sin fuente confirmada** | Lista manual con centros aproximados |
+| Datos de barrios | Sprint 2 | Lista de la Alcaldía cargada, **sin centros** ([informe](pruebas/s2-02-barrios.md)). Los centros hacen falta antes de S4-01 | Lista manual con centros aproximados |
 | Almacenamiento S3 | Sprint 2 | Sin contratar | Otro proveedor S3 |
 | Marca y dominio | Sprint 5 | Pendiente | Nombre provisional solo en staging |
 | Revisión legal | Semana 4 | Sin contratar | Ninguna para datos reales |

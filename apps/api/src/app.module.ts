@@ -7,9 +7,11 @@ import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MailModule } from './modules/mail/mailer.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
+import { TerritoryModule } from './modules/territory/territory.module.js';
 
 @Module({
   imports: [
@@ -42,6 +44,8 @@ import { OrganizationsModule } from './modules/organizations/organizations.modul
     HealthModule,
     AuthModule,
     OrganizationsModule,
+    TerritoryModule,
+    CatalogModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
 })
