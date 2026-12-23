@@ -15,3 +15,4 @@ export const BUSINESS_STATUSES = [
 ] as const;
 export const BRANCH_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
 export const LOCATION_VISIBILITIES = ['PUBLIC', 'APPROXIMATE', 'HIDDEN'] as const;
+export const COVERAGE_AREA_TYPES = ['CITY', 'NEIGHBORHOOD', 'RADIUS'] as const;

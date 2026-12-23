@@ -54,6 +54,20 @@ const business = {
     },
   ],
   privateBase: null,
+  serviceProfile: {
+    headline: null,
+    bio: null,
+    yearsExperience: 1,
+    acceptsRequests: true,
+    providesWarranty: null,
+    serviceTypeIds: ['s1'],
+  },
+  coverage: {
+    type: 'RADIUS',
+    cityId: OWNED,
+    center: { latitude: 2.9, longitude: -75.2 },
+    radiusM: 2500,
+  },
 };
 const member = (id: string, fullName: string, role: string) => ({
   id,
@@ -111,6 +125,9 @@ beforeAll(async () => {
             allowedListingTypes: ['PRODUCT'],
           },
         ],
+      },
+      'v1/public/service-types': {
+        items: [{ id: 's1', categoryId: 'cat1', name: 'Servicio de prueba', slug: 's' }],
       },
       'v1/public/cities/neiva/neighborhoods': {
         items: [{ id: 'n1', name: 'Altico', slug: 'altico', zone: 'Comuna 4' }],
@@ -221,22 +238,28 @@ describe('negocios', () => {
     for (const text of ['Ferreterías', 'Altico', 'Lunes', '8:00–12:00', 'El número de WhatsApp']) {
       expect(body).toContain(text);
     }
+    expect(body).toContain('Servicio de prueba');
+    expect(body).toContain('Hasta 2,5 km');
     expect(body).toContain('Archivar negocio');
   });
 
-  it.each(['/editar', '/sucursales/nueva', `/sucursales/${BRANCH}`, '/sin-local'])(
-    'un empleado consulta, pero no puede abrir %s',
-    async (path) => {
-      expect((await get(url(OWNED, path))).body).toContain('<form');
-      const { body } = await get(url(WORKED, path));
-      expect(body).toContain('Solo los propietarios y administradores');
-      expect(body).not.toContain('<form');
-      const detail = await get(url(WORKED));
-      expect(detail.body).toContain('Negocio de prueba');
-      expect(detail.body).not.toContain(path);
-      expect(detail.body).not.toContain('Archivar negocio');
-    },
-  );
+  it.each([
+    '/editar',
+    '/sucursales/nueva',
+    `/sucursales/${BRANCH}`,
+    '/sin-local',
+    '/servicios',
+    '/cobertura',
+  ])('un empleado consulta, pero no puede abrir %s', async (path) => {
+    expect((await get(url(OWNED, path))).body).toContain('<form');
+    const { body } = await get(url(WORKED, path));
+    expect(body).toContain('Solo los propietarios y administradores');
+    expect(body).not.toContain('<form');
+    const detail = await get(url(WORKED));
+    expect(detail.body).toContain('Negocio de prueba');
+    expect(detail.body).not.toContain(path);
+    expect(detail.body).not.toContain('Archivar negocio');
+  });
 
   it('responde 404 ante un negocio o una sucursal que no son de la organización', async () => {
     for (const path of [

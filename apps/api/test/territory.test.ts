@@ -141,6 +141,16 @@ describe('acceso a los catálogos', () => {
       },
       { table_name: 'cities', columns: 'id,name,slug,department,is_active' },
       { table_name: 'neighborhoods', columns: 'id,city_id,name,slug,zone' },
+      {
+        table_name: 'service_coverage_areas',
+        columns: 'business_id,area_type,city_id,neighborhood_id',
+      },
+      { table_name: 'service_profile_types', columns: 'business_id,service_type_id' },
+      {
+        table_name: 'service_profiles',
+        columns: 'business_id,headline,bio,years_experience,accepts_requests,provides_warranty',
+      },
+      { table_name: 'service_types', columns: 'id,category_id,name,slug,sort_order' },
     ]);
   });
 

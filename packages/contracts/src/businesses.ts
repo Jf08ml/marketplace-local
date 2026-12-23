@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { phoneSchema } from './organizations.js';
+import { positionSchema } from './position.js';
+import { coverageSchema, saveServiceProfileSchema } from './services.js';
 import { BRANCH_STATUSES, BUSINESS_STATUSES, LOCATION_VISIBILITIES } from './statuses.js';
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -22,12 +24,6 @@ const daySchema = z
     ),
   );
 export const openingHoursSchema = z.partialRecord(z.enum(WEEKDAYS), daySchema);
-
-/** Límites aproximados de Colombia: detectan coordenadas invertidas o de otro país. */
-export const positionSchema = z.object({
-  latitude: z.number().min(-5).max(14),
-  longitude: z.number().min(-82).max(-66),
-});
 
 const locationFields = z.object({
   cityId: z.uuid(),
@@ -121,6 +117,8 @@ export const businessSchema = businessSummarySchema.extend({
   otherCategoryIds: z.array(z.uuid()),
   branches: z.array(branchSchema),
   privateBase: locationOutputSchema.nullable(),
+  serviceProfile: saveServiceProfileSchema.nullable(),
+  coverage: coverageSchema.nullable(),
 });
 
 export type OpeningHours = z.infer<typeof openingHoursSchema>;

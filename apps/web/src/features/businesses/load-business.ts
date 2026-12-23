@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Business, Category, City, Neighborhood } from '@marketplace/contracts';
+import type { Business, Category, City, Neighborhood, ServiceType } from '@marketplace/contracts';
 import { dataOrNull, type PanelContext } from '@/features/panel/load-panel';
 import { serverGet } from '@/lib/server-api';
 
@@ -21,6 +21,11 @@ export async function loadBusiness(panel: PanelContext, businessId: string) {
 
 export async function loadCategories(): Promise<Category[] | null> {
   return dataOrNull(await serverGet<{ items: Category[] }>('v1/public/categories'))?.items ?? null;
+}
+
+export async function loadServiceTypes(): Promise<ServiceType[] | null> {
+  const result = await serverGet<{ items: ServiceType[] }>('v1/public/service-types');
+  return dataOrNull(result)?.items ?? null;
 }
 
 /** Ciudades donde opera el marketplace, con sus barrios. Hoy es una. */

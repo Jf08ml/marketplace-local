@@ -7,10 +7,9 @@ export function missingRequirements(business: Business): string[] {
   const hasPublicBranch = business.branches.some(
     (branch) => branch.status === 'ACTIVE' && branch.location.visibility === 'PUBLIC',
   );
-  if (!hasPublicBranch) {
-    // Las zonas de cobertura llegan con S2-04.
+  if (!hasPublicBranch && !business.coverage) {
     missing.push(
-      'Una sucursal activa con ubicación pública. Si trabajas a domicilio, una zona de cobertura: todavía no se puede crear.',
+      'Una sucursal activa con ubicación pública o, si trabajas a domicilio, una zona de cobertura.',
     );
   }
   return missing;

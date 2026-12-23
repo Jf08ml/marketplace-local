@@ -2,13 +2,17 @@ import { Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/com
 import {
   businessListSchema,
   businessSchema,
+  coverageSchema,
   privateBaseSchema,
   saveBranchSchema,
   saveBusinessSchema,
+  saveServiceProfileSchema,
+  type Coverage,
   type Organization,
   type PrivateBaseInput,
   type SaveBranchInput,
   type SaveBusinessInput,
+  type ServiceProfile,
 } from '@marketplace/contracts';
 import { ApiResult, ZodBody } from '../../common/openapi.js';
 import { UuidPipe } from '../../common/uuid.pipe.js';
@@ -125,5 +129,51 @@ export class BusinessesController {
     @Param('businessId', UuidPipe) businessId: string,
   ) {
     return this.businesses.deletePrivateBase(actor(session, org), businessId);
+  }
+
+  @Put(':businessId/service-profile')
+  @OrganizationAccess('business.manage')
+  @ApiResult(200, businessSchema, 400, 401, 403, 404, 409)
+  saveServiceProfile(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('businessId', UuidPipe) businessId: string,
+    @ZodBody(saveServiceProfileSchema) body: ServiceProfile,
+  ) {
+    return this.businesses.saveServiceProfile(actor(session, org), businessId, body);
+  }
+
+  @Delete(':businessId/service-profile')
+  @OrganizationAccess('business.manage')
+  @ApiResult(200, businessSchema, 401, 403, 404, 409)
+  deleteServiceProfile(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('businessId', UuidPipe) businessId: string,
+  ) {
+    return this.businesses.deleteServiceProfile(actor(session, org), businessId);
+  }
+
+  @Put(':businessId/coverage')
+  @OrganizationAccess('business.manage')
+  @ApiResult(200, businessSchema, 400, 401, 403, 404, 409)
+  saveCoverage(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('businessId', UuidPipe) businessId: string,
+    @ZodBody(coverageSchema) body: Coverage,
+  ) {
+    return this.businesses.saveCoverage(actor(session, org), businessId, body);
+  }
+
+  @Delete(':businessId/coverage')
+  @OrganizationAccess('business.manage')
+  @ApiResult(200, businessSchema, 401, 403, 404, 409)
+  deleteCoverage(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('businessId', UuidPipe) businessId: string,
+  ) {
+    return this.businesses.deleteCoverage(actor(session, org), businessId);
   }
 }

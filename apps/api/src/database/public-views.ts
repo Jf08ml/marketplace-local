@@ -37,3 +37,13 @@ export const publicCategories = pub
     sortOrder: integer().notNull(),
   })
   .existing();
+
+export const publicServiceTypes = pub
+  .view('service_types', {
+    id: uuid().notNull(),
+    categoryId: uuid().notNull(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    sortOrder: integer().notNull(),
+  })
+  .existing();

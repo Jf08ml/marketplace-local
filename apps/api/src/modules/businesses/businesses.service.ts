@@ -6,16 +6,18 @@ import {
 } from '@nestjs/common';
 import type {
   Business,
-  LocationInput,
+  Coverage,
   PrivateBaseInput,
   SaveBranchInput,
   SaveBusinessInput,
+  ServiceProfile,
 } from '@marketplace/contracts';
 import { translateDatabaseError, violatedConstraint } from '../../common/database-error.js';
 import { DatabaseService, type Transaction } from '../../database/database.service.js';
 import { RateLimiter } from '../auth/index.js';
 import { BUSINESS_ERRORS } from './business-errors.js';
 import { BusinessesRepository, type Actor } from './businesses.repository.js';
+import { ServicesRepository } from './services.repository.js';
 import { businessSlug } from './slug.js';
 
 const HOUR = 3_600_000;
@@ -26,6 +28,7 @@ export class BusinessesService {
   constructor(
     private readonly db: DatabaseService,
     private readonly repository: BusinessesRepository,
+    private readonly services: ServicesRepository,
     private readonly limiter: RateLimiter,
   ) {}
 
@@ -71,7 +74,7 @@ export class BusinessesService {
   createBranch(actor: Actor, businessId: string, input: SaveBranchInput) {
     this.limiter.consume([{ key: `branch:create:${actor.userId}`, limit: 60, windowMs: HOUR }]);
     return this.edit(actor, businessId, async (tx) => {
-      await this.checkLocation(tx, input.location);
+      await this.checkPlace(tx, input.location);
       // La primera sucursal siempre es la principal.
       const isPrimary =
         input.isPrimary || (await this.repository.countBranches(tx, businessId)) === 0;
@@ -83,7 +86,7 @@ export class BusinessesService {
 
   updateBranch(actor: Actor, businessId: string, branchId: string, input: SaveBranchInput) {
     return this.edit(actor, businessId, async (tx) => {
-      await this.checkLocation(tx, input.location);
+      await this.checkPlace(tx, input.location);
       if (input.isPrimary) await this.repository.clearPrimaryBranch(tx, actor, businessId);
       const found = await this.repository.updateBranch(tx, actor, businessId, branchId, input);
       // La excepción deshace también el cambio de sucursal principal.
@@ -94,13 +97,38 @@ export class BusinessesService {
 
   savePrivateBase(actor: Actor, businessId: string, input: PrivateBaseInput) {
     return this.edit(actor, businessId, async (tx) => {
-      await this.checkLocation(tx, input);
+      await this.checkPlace(tx, input);
       await this.repository.saveLocation(tx, actor, businessId, null, input);
     });
   }
 
   deletePrivateBase(actor: Actor, businessId: string) {
     return this.edit(actor, businessId, (tx) => this.repository.deletePrivateBase(tx, businessId));
+  }
+
+  saveServiceProfile(actor: Actor, businessId: string, input: ServiceProfile) {
+    return this.edit(actor, businessId, async (tx) => {
+      const { serviceTypeIds } = input;
+      if ((await this.services.countActiveTypes(tx, serviceTypeIds)) !== serviceTypeIds.length) {
+        throw new BadRequestException(BUSINESS_ERRORS.SERVICE_TYPE_NOT_FOUND);
+      }
+      await this.services.saveProfile(tx, actor, businessId, input);
+    });
+  }
+
+  deleteServiceProfile(actor: Actor, businessId: string) {
+    return this.edit(actor, businessId, (tx) => this.services.deleteProfile(tx, businessId));
+  }
+
+  saveCoverage(actor: Actor, businessId: string, input: Coverage) {
+    return this.edit(actor, businessId, async (tx) => {
+      await this.checkPlace(tx, input);
+      await this.services.replaceCoverage(tx, actor, businessId, input);
+    });
+  }
+
+  deleteCoverage(actor: Actor, businessId: string) {
+    return this.edit(actor, businessId, (tx) => this.services.deleteCoverage(tx, businessId));
   }
 
   /** Bloquea el negocio, aplica el cambio y devuelve cómo quedó. */
@@ -118,7 +146,11 @@ export class BusinessesService {
   private async require(tx: Transaction, businessId: string): Promise<Business> {
     const business = await this.repository.find(tx, businessId);
     if (!business) throw new NotFoundException(BUSINESS_ERRORS.BUSINESS_NOT_FOUND);
-    return business;
+    return {
+      ...business,
+      serviceProfile: await this.services.findProfile(tx, businessId),
+      coverage: await this.services.findCoverage(tx, businessId),
+    };
   }
 
   private async checkCategories(tx: Transaction, input: SaveBusinessInput) {
@@ -128,11 +160,16 @@ export class BusinessesService {
     }
   }
 
-  private async checkLocation(tx: Transaction, { cityId, neighborhoodId }: LocationInput) {
+  private async checkPlace(
+    tx: Transaction,
+    place: { cityId: string; neighborhoodId?: string | null; neighborhoodIds?: string[] },
+  ) {
+    const { cityId, neighborhoodId } = place;
     if (!(await this.repository.isActiveCity(tx, cityId))) {
       throw new BadRequestException(BUSINESS_ERRORS.CITY_NOT_FOUND);
     }
-    if (neighborhoodId && !(await this.repository.isNeighborhoodOf(tx, cityId, neighborhoodId))) {
+    const ids = place.neighborhoodIds ?? (neighborhoodId ? [neighborhoodId] : []);
+    if (ids.length && !(await this.repository.areNeighborhoodsOf(tx, cityId, ids))) {
       throw new BadRequestException(BUSINESS_ERRORS.NEIGHBORHOOD_NOT_FOUND);
     }
   }

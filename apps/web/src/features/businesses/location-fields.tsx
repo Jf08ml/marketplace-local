@@ -112,7 +112,7 @@ export function LocationFields({
             <p role="status" className="text-sm text-muted">
               {draft.position ? 'Punto marcado.' : 'Todavía no has marcado el punto.'}
             </p>
-            {rejected('position') && (
+            {rejected('position') && !draft.position && (
               <p className="text-sm font-medium text-danger-700">Marca el punto en el mapa.</p>
             )}
             {mapOpen ? (

@@ -6,7 +6,8 @@ export const BUSINESS_ERRORS = {
   BUSINESS_NOT_ARCHIVABLE: 'Un negocio en verificación o suspendido no se puede archivar.',
   OWNER_REQUIRED: 'Solo un propietario puede hacer este cambio.',
   CATEGORY_NOT_FOUND: 'Elige categorías de la lista.',
+  SERVICE_TYPE_NOT_FOUND: 'Elige servicios de la lista.',
   CITY_NOT_FOUND: 'Elige una ciudad donde ya opera el marketplace.',
-  NEIGHBORHOOD_NOT_FOUND: 'Elige un barrio de la ciudad.',
+  NEIGHBORHOOD_NOT_FOUND: 'Elige barrios de la ciudad.',
   BRANCH_NAME_TAKEN: 'Ya hay una sucursal con ese nombre.',
 };

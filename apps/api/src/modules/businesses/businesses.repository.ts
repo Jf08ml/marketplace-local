@@ -21,6 +21,9 @@ import {
   neighborhoods,
 } from '../../database/schema/index.js';
 
+/** Los servicios y la cobertura los añade `ServicesRepository`. */
+export type BusinessBase = Omit<Business, 'serviceProfile' | 'coverage'>;
+
 /** Quién escribe y dónde. RLS exige que coincida con el contexto de la transacción. */
 export interface Actor {
   userId: string;
@@ -64,7 +67,7 @@ export class BusinessesRepository {
       .orderBy(asc(businesses.name), asc(businesses.id));
   }
 
-  async find(tx: Transaction, businessId: string): Promise<Business | undefined> {
+  async find(tx: Transaction, businessId: string): Promise<BusinessBase | undefined> {
     const [business] = await tx
       .select({
         ...summary,
@@ -254,12 +257,13 @@ export class BusinessesRepository {
     return rows.length > 0;
   }
 
-  async isNeighborhoodOf(tx: Transaction, cityId: string, neighborhoodId: string) {
-    const rows = await tx
-      .select({ id: neighborhoods.id })
-      .from(neighborhoods)
-      .where(and(eq(neighborhoods.id, neighborhoodId), eq(neighborhoods.cityId, cityId)));
-    return rows.length > 0;
+  /** Si todos los barrios, sin repetir, son de la ciudad. */
+  async areNeighborhoodsOf(tx: Transaction, cityId: string, ids: string[]): Promise<boolean> {
+    const found = await tx.$count(
+      neighborhoods,
+      and(inArray(neighborhoods.id, ids), eq(neighborhoods.cityId, cityId)),
+    );
+    return found === ids.length;
   }
 
   /** `branchId` nulo es la base privada. */

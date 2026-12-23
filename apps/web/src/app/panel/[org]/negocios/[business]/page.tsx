@@ -7,8 +7,14 @@ import { ServiceUnavailable } from '@/features/account/service-unavailable';
 import { ArchiveBusiness } from '@/features/businesses/archive-business';
 import { describeDay } from '@/features/businesses/hours';
 import { DAYS, STATUS_LABELS, VISIBILITY } from '@/features/businesses/labels';
-import { loadBusiness, loadCategories, loadPlaces } from '@/features/businesses/load-business';
+import {
+  loadBusiness,
+  loadCategories,
+  loadPlaces,
+  loadServiceTypes,
+} from '@/features/businesses/load-business';
 import { missingRequirements } from '@/features/businesses/requirements';
+import { ServicesSection } from '@/features/businesses/services-section';
 import { loadPanel } from '@/features/panel/load-panel';
 import { PanelShell } from '@/features/panel/panel-shell';
 
@@ -44,12 +50,13 @@ export default async function BusinessPage({
   const { org, business: businessId } = await params;
   const panel = await loadPanel(org);
   if (!panel) return <ServiceUnavailable />;
-  const [business, categories, places] = await Promise.all([
+  const [business, categories, places, serviceTypes] = await Promise.all([
     loadBusiness(panel, businessId),
     loadCategories(),
     loadPlaces(),
+    loadServiceTypes(),
   ]);
-  if (!business || !categories || !places) return <ServiceUnavailable />;
+  if (!business || !categories || !places || !serviceTypes) return <ServiceUnavailable />;
 
   const { organization } = panel;
   const base = `/panel/${organization.id}/negocios/${business.id}`;
@@ -109,7 +116,7 @@ export default async function BusinessPage({
         {business.branches.length === 0 && !business.privateBase && (
           <p className="text-muted">
             {canManage
-              ? '¿Atiendes en un local? Agrega una sucursal. Si trabajas a domicilio, elige «No atiendo en un local».'
+              ? '¿Atiendes en un local? Agrega una sucursal. Si trabajas a domicilio, elige «No atiendo en un local» y define tu zona de cobertura.'
               : 'Sin informar.'}
           </p>
         )}
@@ -181,6 +188,14 @@ export default async function BusinessPage({
           </div>
         )}
       </section>
+
+      <ServicesSection
+        business={business}
+        base={base}
+        canManage={canManage}
+        serviceTypes={serviceTypes}
+        places={places}
+      />
 
       {organization.permissions.includes('org.manage') && ARCHIVABLE.includes(business.status) && (
         <ArchiveBusiness orgId={organization.id} businessId={business.id} />

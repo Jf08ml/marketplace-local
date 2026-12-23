@@ -89,7 +89,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 |---|---|---|
 | `GET /v1/public/search` | Público | Búsqueda con filtros y cursor |
 | `GET /v1/public/businesses/:slug` · `/listings/:slug` | Público | Páginas públicas |
-| `GET /v1/public/cities` · `/cities/:slug/neighborhoods` · `/categories` | Público | Catálogos para formularios y filtros (S2-02) |
+| `GET /v1/public/cities` · `/cities/:slug/neighborhoods` · `/categories` · `/service-types` | Público | Catálogos para formularios y filtros (S2-02, S2-04) |
 | `POST /v1/public/events` | Público limitado | Vistas y contactos |
 | `POST /v1/service-requests` | Usuario | Crear solicitud |
 | `POST /v1/service-requests/:id/quotes/:quoteId/accept` | Solicitante | Aceptar cotización |
@@ -101,6 +101,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `POST /v1/orgs/:orgId/businesses` · `PUT .../:id` | `business.manage` | Crear y editar negocio (S2-03) |
 | `POST .../businesses/:id/branches` · `PUT .../branches/:branchId` | `business.manage` | Sucursal con horario y ubicación (S2-03) |
 | `PUT` · `DELETE .../businesses/:id/private-base` | `business.manage` | Base de quien no atiende en un local (S2-03) |
+| `PUT` · `DELETE .../businesses/:id/service-profile` · `/coverage` | `business.manage` | Servicios y zona de cobertura (S2-04) |
 | `POST .../businesses/:id/archive` | `org.manage` | Archivar (S2-03) |
 | `POST /v1/orgs/:orgId/businesses/:id/verification` | `business.manage` | Enviar a verificación |
 | `POST /v1/orgs/:orgId/listings` · `PATCH .../:id` | `listings.edit` | Crear y editar |
