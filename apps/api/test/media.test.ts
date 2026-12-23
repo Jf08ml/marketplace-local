@@ -5,7 +5,7 @@ import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { DatabaseService } from '../src/database/database.service.js';
@@ -264,6 +264,14 @@ describe('logo del negocio', () => {
     const path = `${orgA}/businesses/${id}/logo`;
     expect((await api(ana, 'PUT', path, { mediaId: media })).status).toBe(409);
   });
+});
+
+it('sin almacenamiento explica que todavía no está disponible', async () => {
+  const spy = vi.spyOn(storage, 'configured', 'get').mockReturnValue(false);
+  const { status, json } = await requestUpload(ana, orgA);
+  spy.mockRestore();
+  expect(status).toBe(503);
+  expect(json).toMatchObject({ detail: 'Subir imágenes todavía no está disponible.' });
 });
 
 describe('aislamiento', () => {

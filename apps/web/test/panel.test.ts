@@ -83,6 +83,7 @@ let api: Server;
 let web: Awaited<ReturnType<typeof startNext>>;
 let own: unknown[];
 let calls: string[];
+let received: object[];
 
 beforeAll(async () => {
   // API simulada: solo las lecturas que hace el panel.
@@ -98,6 +99,26 @@ beforeAll(async () => {
         twoFactor: { enabled: false, verified: false },
       },
       'v1/orgs': { items: own },
+      'v1/invitations': { items: received },
+      [`v1/orgs/${MANAGED}/invitations`]: {
+        items: [
+          {
+            id: 'i1',
+            email: 'invitada@example.test',
+            role: 'EMPLOYEE',
+            expiresAt: '2026-12-30T15:00:00.000Z',
+            expired: false,
+          },
+          {
+            id: 'i2',
+            email: 'futura-duena@example.test',
+            role: 'OWNER',
+            expiresAt: '2026-12-20T15:00:00.000Z',
+            expired: true,
+          },
+        ],
+      },
+      [`v1/orgs/${WORKED}/members`]: { items: [member('u1', 'Persona de prueba', 'EMPLOYEE')] },
       [`v1/orgs/${OWNED}`]: owned,
       [`v1/orgs/${MANAGED}`]: managed,
       [`v1/orgs/${MANAGED}/members`]: {
@@ -160,6 +181,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   own = [owned, managed];
+  received = [];
   calls = [];
 });
 
@@ -187,6 +209,17 @@ describe('entrada al panel', () => {
     const { body } = await get('/panel');
     expect(body).toContain('Organización propia');
     expect(body).toContain('Organización administrada');
+  });
+
+  it('muestra una invitación en vez de saltar a crear o a la única organización', async () => {
+    received = [{ id: 'i1', organizationName: 'Ferretería que invita', role: 'EMPLOYEE' }];
+    for (const organizations of [[], [managed]]) {
+      own = organizations;
+      const { response, body } = await get('/panel');
+      expect(response.status).toBe(200);
+      expect(body).toContain('Aceptar la invitación de Ferretería que invita');
+    }
+    expect((await get('/cuenta')).body).toContain('Ferretería que invita');
   });
 
   it('no enlaza una organización suspendida', async () => {
@@ -227,6 +260,23 @@ describe('organización activa', () => {
     expect(body).toContain('Rol de Persona de prueba');
     expect(body).not.toContain('Rol de Dueña');
     expect(body).not.toContain('<option value="OWNER"');
+  });
+
+  it('un administrador ve las invitaciones, sin controles sobre la de un propietario', async () => {
+    const { body } = await get(`/panel/${MANAGED}/equipo`);
+    expect(body).toContain('Enviar invitación');
+    expect(body).toContain('Reenviar a invitada@example.test');
+    expect(body).toContain('futura-duena@example.test');
+    expect(body).toContain('Vencida');
+    expect(body).not.toContain('Reenviar a futura-duena@example.test');
+  });
+
+  it('un empleado puede salir, pero no invita ni cambia roles', async () => {
+    const { body } = await get(`/panel/${WORKED}/equipo`);
+    expect(body).toContain('Salir de la organización');
+    expect(body).not.toContain('Enviar invitación');
+    expect(body).not.toContain('Guardar rol');
+    expect(calls).not.toContain(`v1/orgs/${WORKED}/invitations`);
   });
 });
 

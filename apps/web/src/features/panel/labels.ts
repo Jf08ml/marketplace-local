@@ -7,6 +7,12 @@ export const ROLE_LABELS: Record<OrganizationRole, string> = {
   EMPLOYEE: 'Empleado',
 };
 
+export const ROLE_HINTS: Record<OrganizationRole, string> = {
+  OWNER: 'Puede hacerlo todo, incluso ver los datos legales y retirar a otros propietarios.',
+  ADMIN: 'Administra los negocios y el equipo, pero no a los propietarios.',
+  EMPLOYEE: 'Consulta los negocios. No los edita ni administra el equipo.',
+};
+
 export const TYPE_LABELS: Record<OrganizationSummary['type'], string> = {
   COMPANY: 'Empresa o negocio',
   INDIVIDUAL: 'Persona que trabaja por su cuenta',

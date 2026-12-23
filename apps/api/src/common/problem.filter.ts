@@ -34,7 +34,8 @@ export class ProblemFilter implements ExceptionFilter {
         type: 'about:blank',
         title: STATUS_CODES[status] ?? 'Error',
         status,
-        ...(status < 500 && clientDetails(error)),
+        // Un 503 siempre lo lanza la API a propósito, con un texto para quien la usa.
+        ...((status < 500 || status === 503) && clientDetails(error)),
         requestId: request.id,
       });
   }

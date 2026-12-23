@@ -59,6 +59,10 @@ export class OrganizationsService {
     );
   }
 
+  leave(userId: string, orgId: string) {
+    return this.translate(this.db.asOrganization(userId, orgId, (tx) => this.repository.leave(tx)));
+  }
+
   private translate<T>(work: Promise<T>): Promise<T> {
     return work.catch((error: unknown) => {
       throw translateDatabaseError(error, ORGANIZATION_ERRORS);

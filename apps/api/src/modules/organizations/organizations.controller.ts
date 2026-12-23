@@ -64,6 +64,17 @@ export class OrganizationsController {
     return this.organizations.listMembers(session.userId, organization.id);
   }
 
+  @Post(':orgId/leave')
+  @HttpCode(204)
+  @OrganizationAccess()
+  @ApiResult(204, null, 401, 404, 409)
+  async leave(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() organization: Organization,
+  ) {
+    await this.organizations.leave(session.userId, organization.id);
+  }
+
   @Patch(':orgId/members/:memberId')
   @HttpCode(204)
   @OrganizationAccess('members.manage')

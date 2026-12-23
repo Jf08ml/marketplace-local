@@ -92,6 +92,10 @@ export class OrganizationsRepository {
     await tx.execute(sql`select app.change_member_role(${memberId}, ${role})`);
   }
 
+  async leave(tx: Transaction): Promise<void> {
+    await tx.execute(sql`select app.leave_organization()`);
+  }
+
   async revokeMember(tx: Transaction, memberId: string): Promise<void> {
     await tx.execute(sql`select app.revoke_member(${memberId})`);
   }

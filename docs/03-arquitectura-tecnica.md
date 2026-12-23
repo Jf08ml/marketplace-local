@@ -97,6 +97,10 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `GET /v1/orgs/:orgId` · `/members` | Miembro | Organización, rol, permisos y equipo (S2-01) |
 | `GET /v1/orgs/:orgId/legal-info` | `org.manage` | Datos legales (S2-01) |
 | `PATCH /v1/orgs/:orgId/members/:id` · `POST .../:id/revoke` | `members.manage` | Cambiar rol y retirar (S2-01) |
+| `GET` · `POST /v1/orgs/:orgId/invitations` · `/:id/revoke` | `members.manage`; propietarios, solo un propietario | Ver, enviar y anular invitaciones (S2-12) |
+| `POST /v1/orgs/:orgId/leave` | Miembro | Salir de la organización, salvo el último propietario (S2-12) |
+| `POST /v1/invitations/preview` | Quien tiene el enlace | Ver la invitación sin sesión (S2-12) |
+| `GET /v1/invitations` · `POST .../:id/accept` | Cuenta con el correo invitado | Ver y aceptar las propias (S2-12) |
 | `GET /v1/orgs/:orgId/businesses` · `/:id` | Miembro | Negocios, con sus sucursales y ubicaciones (S2-03) |
 | `POST /v1/orgs/:orgId/businesses` · `PUT .../:id` | `business.manage` | Crear y editar negocio (S2-03) |
 | `POST .../businesses/:id/branches` · `PUT .../branches/:branchId` | `business.manage` | Sucursal con horario y ubicación (S2-03) |
@@ -296,6 +300,8 @@ El worker procesa archivos no confiables, así que se diseña suponiendo que pod
 - **Riesgo residual:** podría tomar y usar el alcance de tareas en cola o en ejecución. Se limita con concurrencia baja y una credencial exclusiva.
 
 Los correos con enlaces de acceso (verificación, recuperación e invitación) los envía directamente la API. Así el token original nunca se guarda en `jobs`.
+
+**Invitaciones (S2-12):** el enlace vence a los 7 días y solo muestra la invitación. Para aceptarla hay que entrar con una cuenta confirmada de ese mismo correo, así que reenviar el enlace no da acceso. Invitar de nuevo al mismo correo anula el enlace anterior. Si el correo no sale, la invitación queda guardada y se puede reenviar.
 
 ### 7.6 Acceso de plataforma (`app_platform`)
 

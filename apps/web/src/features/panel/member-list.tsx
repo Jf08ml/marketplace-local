@@ -95,27 +95,31 @@ function MemberCard({
         </div>
       </div>
       {message && <Alert tone="error">{message}</Alert>}
-      {editable && !confirming && (
+      {(editable || own) && !confirming && (
         <div className="flex flex-wrap items-end gap-3">
-          <SelectField
-            label={`Rol de ${name}`}
-            value={role}
-            disabled={busy}
-            onChange={(event) => setRole(event.target.value as OrganizationRole)}
-          >
-            {roles.map((value) => (
-              <option key={value} value={value}>
-                {ROLE_LABELS[value]}
-              </option>
-            ))}
-          </SelectField>
-          <Button
-            variant="secondary"
-            disabled={busy || role === member.role}
-            onClick={() => run(api(path, { role }, 'PATCH'), () => router.refresh())}
-          >
-            {busy ? 'Guardando…' : 'Guardar rol'}
-          </Button>
+          {editable && (
+            <>
+              <SelectField
+                label={`Rol de ${name}`}
+                value={role}
+                disabled={busy}
+                onChange={(event) => setRole(event.target.value as OrganizationRole)}
+              >
+                {roles.map((value) => (
+                  <option key={value} value={value}>
+                    {ROLE_LABELS[value]}
+                  </option>
+                ))}
+              </SelectField>
+              <Button
+                variant="secondary"
+                disabled={busy || role === member.role}
+                onClick={() => run(api(path, { role }, 'PATCH'), () => router.refresh())}
+              >
+                {busy ? 'Guardando…' : 'Guardar rol'}
+              </Button>
+            </>
+          )}
           <Button
             variant="ghost"
             aria-label={own ? undefined : `Retirar a ${name}`}
@@ -126,11 +130,11 @@ function MemberCard({
           </Button>
         </div>
       )}
-      {editable && confirming && (
+      {(editable || own) && confirming && (
         <div className="grid gap-3" role="group" aria-label="Confirmar retiro">
           <p className="text-sm">
             {own
-              ? 'Dejarás de ver esta organización de inmediato.'
+              ? 'Dejarás de ver esta organización de inmediato. Para volver necesitarás otra invitación.'
               : `${name} dejará de tener acceso a esta organización de inmediato.`}
           </p>
           <div className="flex flex-wrap gap-3">
@@ -138,12 +142,12 @@ function MemberCard({
               variant="danger"
               disabled={busy}
               onClick={() =>
-                run(api(`${path}/revoke`, {}), () =>
+                run(api(own ? `v1/orgs/${orgId}/leave` : `${path}/revoke`, {}), () =>
                   own ? router.replace('/panel') : router.refresh(),
                 )
               }
             >
-              {busy ? 'Retirando…' : own ? 'Sí, salir' : 'Sí, retirar'}
+              {busy ? (own ? 'Saliendo…' : 'Retirando…') : own ? 'Sí, salir' : 'Sí, retirar'}
             </Button>
             <Button
               variant="secondary"

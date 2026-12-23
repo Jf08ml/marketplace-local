@@ -205,6 +205,8 @@ El MVP no permite roles personalizados.
 
 **`membership_invitations`** [T]: email text, role_id FK, token_hash text `UNIQUE`, status (`PENDING`, `ACCEPTED`, `EXPIRED`, `REVOKED`), expires_at, invited_by FK. Único `(organization_id, lower(email))` cuando está `PENDING`.
 
+Implementada en S2-12 (migraciones `0020` y `0021`). El panel solo lee, sin `token_hash` y con `members.manage`; los cambios pasan por `invite_member`, `revoke_invitation`, `accept_invitation` y `leave_organization`. Una vencida sigue `PENDING` hasta que se reenvía, pero ya no se puede aceptar. Al retirar a quien invitó o cambiar su rol se anulan sus invitaciones pendientes. Quien fue retirado y vuelve recupera su fila de `memberships` con el rol nuevo. Falta definir cuánto se conservan los correos de quienes no aceptaron.
+
 **`platform_admins`**: PK `user_id` → users, granted_by FK?, revoked_at?.
 
 **`businesses`** [T][A]

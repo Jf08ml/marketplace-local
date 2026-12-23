@@ -141,6 +141,20 @@
       "when": 1798000404435,
       "tag": "0019_media_access",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798042591795,
+      "tag": "0020_membership_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798042594038,
+      "tag": "0021_invitation_access",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import {
+  INVITATION_STATUSES,
   LEGAL_DOCUMENT_TYPES,
   MEMBERSHIP_STATUSES,
   ORGANIZATION_STATUSES,
@@ -13,6 +14,7 @@ import {
   primaryKey,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { createdAt, id, instant, oneOf, updatedAt } from './columns.js';
@@ -128,5 +130,37 @@ export const memberships = pgTable(
     unique('memberships_organization_user_unique').on(t.organizationId, t.userId),
     index('memberships_user_status_idx').on(t.userId, t.status),
     check('memberships_status_check', oneOf(t.status, MEMBERSHIP_STATUSES)),
+  ],
+);
+
+/** El enlace viaja por correo; aquí solo queda su huella. */
+export const membershipInvitations = pgTable(
+  'membership_invitations',
+  {
+    id: id(),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id),
+    email: text().notNull(),
+    roleId: uuid()
+      .notNull()
+      .references(() => roles.id),
+    tokenHash: text().notNull().unique('membership_invitations_token_hash_unique'),
+    status: text({ enum: INVITATION_STATUSES }).notNull().default('PENDING'),
+    expiresAt: instant().notNull(),
+    invitedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('membership_invitations_pending_unique')
+      .on(t.organizationId, sql`lower(${t.email})`)
+      .where(sql`${t.status} = 'PENDING'`),
+    index('membership_invitations_email_idx')
+      .on(sql`lower(${t.email})`)
+      .where(sql`${t.status} = 'PENDING'`),
+    check('membership_invitations_status_check', oneOf(t.status, INVITATION_STATUSES)),
   ],
 );

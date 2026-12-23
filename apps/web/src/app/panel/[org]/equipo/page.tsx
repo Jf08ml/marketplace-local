@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import type { Member } from '@marketplace/contracts';
+import type { Invitation, Member } from '@marketplace/contracts';
 import { ServiceUnavailable } from '@/features/account/service-unavailable';
+import { Invitations } from '@/features/panel/invitations';
 import { dataOrNull, loadPanel } from '@/features/panel/load-panel';
 import { MemberList } from '@/features/panel/member-list';
 import { PanelShell } from '@/features/panel/panel-shell';
@@ -12,21 +13,27 @@ export default async function TeamPage({ params }: PageProps<'/panel/[org]/equip
   const panel = await loadPanel((await params).org);
   if (!panel) return <ServiceUnavailable />;
   const { organization, me } = panel;
-  const team = dataOrNull(
-    await serverGet<{ items: Member[] }>(`v1/orgs/${organization.id}/members`),
-  );
-  if (!team) return <ServiceUnavailable />;
+  const canManage = organization.permissions.includes('members.manage');
+  const isOwner = organization.permissions.includes('org.manage');
+  const path = `v1/orgs/${organization.id}`;
+  const [members, pending] = await Promise.all([
+    serverGet<{ items: Member[] }>(`${path}/members`),
+    canManage ? serverGet<{ items: Invitation[] }>(`${path}/invitations`) : null,
+  ]);
+  const team = dataOrNull(members);
+  const invitations = pending && dataOrNull(pending);
+  if (!team || (canManage && !invitations)) return <ServiceUnavailable />;
   return (
     <PanelShell panel={panel} section="equipo" title="Equipo">
       <MemberList
         orgId={organization.id}
         members={team.items}
         ownUserId={me.id}
-        canManage={organization.permissions.includes('members.manage')}
-        isOwner={organization.permissions.includes('org.manage')}
+        canManage={canManage}
+        isOwner={isOwner}
       />
-      {organization.permissions.includes('members.manage') && (
-        <p className="text-sm text-muted">Todavía no se puede invitar a otras personas.</p>
+      {invitations && (
+        <Invitations orgId={organization.id} items={invitations.items} isOwner={isOwner} />
       )}
     </PanelShell>
   );
