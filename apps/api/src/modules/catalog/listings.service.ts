@@ -55,6 +55,11 @@ export class ListingsService {
     return this.run(actor, (tx) => this.require(tx, listingId));
   }
 
+  /** Lectura de la plataforma, de cualquier organización. */
+  getForPlatform(tx: Transaction, listingId: string) {
+    return this.require(tx, listingId);
+  }
+
   create(actor: Actor, input: CreateListingInput): Promise<Listing> {
     this.limiter.consume([{ key: `listing:create:${actor.userId}`, limit: 200, windowMs: HOUR }]);
     return this.run(actor, async (tx) => {

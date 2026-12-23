@@ -24,25 +24,26 @@ export function normalizeDocumentNumber(type: string, value: string): string {
   return (type === 'NIT' ? compact.replace(/-\d$/, '') : compact).replace(/-/g, '');
 }
 
+export const saveLegalInfoSchema = z
+  .object({
+    legalName: z.string().trim().min(2).max(200),
+    documentType: z.enum(LEGAL_DOCUMENT_TYPES),
+    documentNumber: z.string().trim().min(1).max(30),
+    notificationAddress: z.string().trim().min(5).max(200),
+    notificationCityId: z.uuid(),
+    phone: phoneSchema,
+  })
+  .transform((legal) => ({
+    ...legal,
+    documentNumber: normalizeDocumentNumber(legal.documentType, legal.documentNumber),
+  }))
+  .refine((legal) => DOCUMENT_PATTERNS[legal.documentType].test(legal.documentNumber), {
+    path: ['documentNumber'],
+  });
 export const createOrganizationSchema = z.object({
   name: z.string().trim().min(2).max(120),
   type: z.enum(ORGANIZATION_TYPES),
-  legalInfo: z
-    .object({
-      legalName: z.string().trim().min(2).max(200),
-      documentType: z.enum(LEGAL_DOCUMENT_TYPES),
-      documentNumber: z.string().trim().min(1).max(30),
-      notificationAddress: z.string().trim().min(5).max(200),
-      notificationCityId: z.uuid(),
-      phone: phoneSchema,
-    })
-    .transform((legal) => ({
-      ...legal,
-      documentNumber: normalizeDocumentNumber(legal.documentType, legal.documentNumber),
-    }))
-    .refine((legal) => DOCUMENT_PATTERNS[legal.documentType].test(legal.documentNumber), {
-      path: ['documentNumber'],
-    }),
+  legalInfo: saveLegalInfoSchema,
 });
 export const updateMemberSchema = z.object({ role: z.enum(ORGANIZATION_ROLES) });
 
@@ -56,6 +57,10 @@ export const organizationSummarySchema = z.object({
 export const organizationListSchema = z.object({ items: z.array(organizationSummarySchema) });
 /** `permissions` sirve para mostrar u ocultar opciones; la API y la base vuelven a comprobar. */
 export const organizationSchema = organizationSummarySchema.extend({
+  /** Nulo: la plataforma en una carga asistida, antes de que acepte el propietario. */
+  role: z.enum(ORGANIZATION_ROLES).nullable(),
+  /** Sin aceptar no se puede publicar ni verificar. */
+  ownerAccepted: z.boolean(),
   listingLimit: z.int(),
   permissions: z.array(z.enum(PERMISSIONS)),
 });
@@ -79,6 +84,7 @@ export const memberSchema = z.object({
 export const memberListSchema = z.object({ items: z.array(memberSchema) });
 
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
+export type SaveLegalInfoInput = z.infer<typeof saveLegalInfoSchema>;
 export type OrganizationSummary = z.infer<typeof organizationSummarySchema>;
 export type Organization = z.infer<typeof organizationSchema>;
 export type LegalInfo = z.infer<typeof legalInfoSchema>;

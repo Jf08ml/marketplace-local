@@ -359,14 +359,17 @@ describe('aislamiento', () => {
     await denied(run(who, sql`update service_types set name = 'X'`));
   });
 
-  it('el público, el worker y la plataforma no leen las tablas', async () => {
+  it('el público y el worker no leen las tablas; la plataforma no escribe', async () => {
     const who = await panel();
     const job = await createJob(who.orgId, 'RUNNING');
     for (const table of TABLES) {
       const read = sql`select 1 from public.${sql.identifier(table)}`;
       await denied(db.asPublic((tx) => tx.execute(read)));
       await denied(db.asJob(job, (tx) => tx.execute(read)));
-      await denied(db.asPlatform(who.owner.id, (tx) => tx.execute(read)));
+      // Solo un administrador de la plataforma ve filas, y nunca escribe.
+      expect((await db.asPlatform(who.owner.id, (tx) => tx.execute(read))).rows).toEqual([]);
+      const erase = sql`delete from public.${sql.identifier(table)}`;
+      await denied(db.asPlatform(who.owner.id, (tx) => tx.execute(erase)));
     }
   });
 });

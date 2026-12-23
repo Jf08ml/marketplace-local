@@ -43,6 +43,11 @@ export class BusinessesService {
     return this.run(actor, (tx) => this.require(tx, businessId));
   }
 
+  /** Lectura de la plataforma, de cualquier organización. */
+  getForPlatform(tx: Transaction, businessId: string) {
+    return this.require(tx, businessId);
+  }
+
   async create(actor: Actor, input: SaveBusinessInput): Promise<Business> {
     this.limiter.consume([{ key: `business:create:${actor.userId}`, limit: 20, windowMs: HOUR }]);
     for (let attempt = 0; ; attempt++) {
@@ -72,6 +77,13 @@ export class BusinessesService {
 
   async archive(actor: Actor, businessId: string): Promise<void> {
     await this.run(actor, (tx) => this.repository.archive(tx, businessId));
+  }
+
+  submitVerification(actor: Actor, businessId: string) {
+    return this.run(actor, async (tx) => {
+      await this.repository.submitVerification(tx, businessId);
+      return this.require(tx, businessId);
+    });
   }
 
   setLogo(actor: Actor, businessId: string, mediaId: string | null) {

@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CreateOrganizationInput, OrganizationRole } from '@marketplace/contracts';
+import type {
+  CreateOrganizationInput,
+  OrganizationRole,
+  SaveLegalInfoInput,
+} from '@marketplace/contracts';
 import { translateDatabaseError } from '../../common/database-error.js';
 import { DatabaseService } from '../../database/database.service.js';
 import { RateLimiter } from '../auth/index.js';
@@ -39,6 +43,15 @@ export class OrganizationsService {
     );
     if (!info) throw new NotFoundException('La organización no tiene datos legales.');
     return info;
+  }
+
+  async saveLegalInfo(userId: string, orgId: string, input: SaveLegalInfoInput) {
+    // El mismo límite que el alta: también permitiría averiguar documentos registrados.
+    this.limiter.consume([{ key: `org:create:${userId}`, limit: 10, windowMs: HOUR }]);
+    await this.translate(
+      this.db.asOrganization(userId, orgId, (tx) => this.repository.saveLegalInfo(tx, input)),
+    );
+    return this.legalInfo(userId, orgId);
   }
 
   async listMembers(userId: string, orgId: string) {

@@ -65,6 +65,8 @@ stateDiagram-v2
 
 `ACTIVE` permite usar el panel. Para publicar se necesita, además, `owner_accepted_at`.
 
+**Precisiones de S3-02:** la plataforma no escribe los datos legales, porque los declara quien responde por ellos. Aceptar la invitación da entrada al panel; confirmar los datos legales y los términos registra `owner_accepted_at`. Una invitación nueva al propietario anula la anterior.
+
 La carga asistida termina cuando el propietario acepta. Después, la plataforma no edita su contenido; el propietario puede importar con acompañamiento presencial o remoto.
 
 ## F3. Creación de negocio
@@ -139,6 +141,7 @@ stateDiagram-v2
 - Durante `NEEDS_INFO`, el negocio sigue en `PENDING_VERIFICATION`.
 - Un nuevo intento tras un rechazo crea otra verificación.
 - Cambiar razón social o documento obliga a verificar de nuevo; el negocio permanece activo durante la revisión, salvo que el revisor lo suspenda.
+- **Precisiones de S3-02:** si cambian el nombre legal o el documento, se quita `verified_at` y se abre otra verificación; si ya la estaban revisando, vuelve a la bandeja. Cambiar el nombre comercial, el contacto o la ubicación no obliga a verificar de nuevo. Un negocio activo no se rechaza: se pide información o se suspende (S4-06). Al aprobar se comprueban otra vez los requisitos. Si el correo de aviso falla, la decisión se guarda y el revisor lo sabe.
 - La insignia dirá «Datos verificados». No garantiza la calidad del servicio.
 
 ## F5. Creación de publicación

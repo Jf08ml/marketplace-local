@@ -107,7 +107,8 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `PUT` · `DELETE .../businesses/:id/private-base` | `business.manage` | Base de quien no atiende en un local (S2-03) |
 | `PUT` · `DELETE .../businesses/:id/service-profile` · `/coverage` | `business.manage` | Servicios y zona de cobertura (S2-04) |
 | `POST .../businesses/:id/archive` | `org.manage` | Archivar (S2-03) |
-| `POST /v1/orgs/:orgId/businesses/:id/verification` | `business.manage` | Enviar a verificación |
+| `PUT /v1/orgs/:orgId/legal-info` | `org.manage` | Confirmar por primera vez, que acepta la organización, o corregir los datos legales (S3-02) |
+| `POST /v1/orgs/:orgId/businesses/:id/verification` | `business.manage` | Enviar o reenviar a verificación (S3-02) |
 | `GET /v1/orgs/:orgId/listings` · `/:id` | Miembro | Publicaciones, con filtro por estado y negocio, 24 por página, y cupo usado (S3-01) |
 | `POST /v1/orgs/:orgId/listings` · `PUT .../:id` | `listings.edit` | Crear y editar, con su oferta (S3-01) |
 | `PUT .../listings/:id/images` · `POST .../:id/confirm` | `listings.edit` | Fotos en orden y confirmar que la oferta sigue vigente (S3-01) |
@@ -116,7 +117,10 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `POST /v1/orgs/:orgId/requests/:id/quotes` | `quotes.manage` | Cotizar |
 | `POST /v1/orgs/:id/media/uploads` · `/media/:id/complete` · `GET /media/:id` | Miembro con el permiso del propósito | Obtener subida firmada, avisar que terminó y consultar el estado (S2-06). La de consumidores llega con las solicitudes |
 | `PUT` · `DELETE /v1/orgs/:id/businesses/:id/logo` | `business.manage` | Asociar o quitar el logo |
-| `/v1/admin/*` | Administrador de plataforma | Verificación, moderación y operación |
+| `/v1/admin/verifications` · `/:id` · `/:id/take` · `/:id/decision` | Administrador de plataforma | Bandeja, detalle, tomar y decidir (S3-02) |
+| `/v1/admin/listings` · `/:id` · `/:id/decision` | Administrador de plataforma | Publicaciones retenidas por una alerta (S3-02) |
+| `/v1/admin/organizations` · `/:id` · `/:id/owner-invitation` · `/:id/listing-limit` · `/:id/legal-info` | Administrador de plataforma | Buscar, alta asistida, invitar al propietario, límite y datos legales con motivo (S3-02) |
+| Resto de `/v1/admin/*` | Administrador de plataforma | Reportes, sanciones y operación |
 
 Los estados cambian mediante acciones explícitas, no con un `PATCH status`.
 
@@ -225,6 +229,7 @@ CREATE POLICY listings_tenant ON listings FOR ALL TO app_user
   WITH CHECK (organization_id = (SELECT app.current_org_id()));
 ```
 
+- Desde S3-02 también devuelve una organización **sin aceptar** a un administrador de plataforma sin membresía: es la carga asistida (§7.6).
 - La base de datos verifica la membresía. No confía en el `org_id` recibido.
 - Sin contexto, la función devuelve `NULL` y no se ve ninguna fila.
 - `set_config(..., true)` dura una transacción; así el contexto no se filtra a otra petición que reutilice la conexión. Toda consulta de `app_user` debe pasar por un único ayudante transaccional.
@@ -261,6 +266,10 @@ El proveedor aceptado lee dirección y teléfono solo en `ACCEPTED`, `IN_PROGRES
 | Función | Quién | Efecto atómico |
 |---|---|---|
 | `create_organization` | Usuario, desde su cuenta | Organización, datos legales, propietario y auditoría |
+| `save_legal_info` | `org.manage` | Datos legales; la primera vez acepta la organización, después abre otra verificación si cambia el titular |
+| `submit_verification` | `business.manage` | Verificación y estado del negocio; comprueba los requisitos |
+| `take_verification`, `decide_verification`, `review_listing` | Plataforma | Estado de la verificación, del negocio y de sus publicaciones, con auditoría |
+| `create_assisted_organization`, `invite_owner`, `set_listing_limit` | Plataforma | Alta sin propietario, su invitación y el límite, con auditoría |
 | `change_member_role`, `revoke_member` | `members.manage`; propietarios, solo otro propietario | Membresía y auditoría; siempre queda un propietario activo |
 | `archive_business` | `org.manage` | Estado del negocio y auditoría |
 | `submit_service_request` | Cliente | Solicitud, datos privados, fotos, destinatarios, avisos |
@@ -321,6 +330,8 @@ Los correos con enlaces de acceso (verificación, recuperación e invitación) l
 | Dirección y teléfono de una solicitud | `read_request_private(solicitud, motivo)`, solo en `DISPUTED` |
 | Fotos de una solicitud | `authorize_request_media(archivo, motivo)`, solo en `DISPUTED` |
 | Contraseñas, sesiones y secretos | Sin acceso |
+
+**Carga asistida (S3-02):** la plataforma usa las mismas rutas y pantallas del panel, sin membresía y solo con `business.manage`, `listings.edit` e `imports.run`. No publica, no ve datos legales y no administra el equipo. El acceso termina en cuanto existe `owner_accepted_at`, sin que nadie tenga que retirarlo.
 
 Las funciones con motivo guardan la auditoría **en la misma transacción** en que entregan el dato. Los cambios de `platform_admins` se hacen por un procedimiento de mantenimiento, no desde `/admin`.
 

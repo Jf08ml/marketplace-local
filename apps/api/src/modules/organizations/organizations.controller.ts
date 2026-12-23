@@ -1,13 +1,15 @@
-import { Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import {
   createOrganizationSchema,
   legalInfoSchema,
   memberListSchema,
   organizationListSchema,
   organizationSchema,
+  saveLegalInfoSchema,
   updateMemberSchema,
   type CreateOrganizationInput,
   type Organization,
+  type SaveLegalInfoInput,
 } from '@marketplace/contracts';
 import type { z } from 'zod';
 import { ApiResult, ZodBody } from '../../common/openapi.js';
@@ -52,6 +54,18 @@ export class OrganizationsController {
     @CurrentOrganization() organization: Organization,
   ) {
     return this.organizations.legalInfo(session.userId, organization.id);
+  }
+
+  /** La primera vez también acepta una organización preparada por la plataforma. */
+  @Put(':orgId/legal-info')
+  @OrganizationAccess('org.manage')
+  @ApiResult(200, legalInfoSchema, 400, 401, 403, 404, 409, 429)
+  saveLegalInfo(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() organization: Organization,
+    @ZodBody(saveLegalInfoSchema) body: SaveLegalInfoInput,
+  ) {
+    return this.organizations.saveLegalInfo(session.userId, organization.id, body);
   }
 
   @Get(':orgId/members')

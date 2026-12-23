@@ -6,8 +6,9 @@ import type {
   Organization,
   OrganizationRole,
   OrganizationSummary,
+  SaveLegalInfoInput,
 } from '@marketplace/contracts';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Transaction } from '../../database/database.service.js';
 import {
   cities,
@@ -40,20 +41,27 @@ export class OrganizationsRepository {
       .orderBy(organizations.name, organizations.id);
   }
 
-  /** Contexto de panel: sin membresía activa no hay fila. */
+  /** Contexto de panel: RLS deja solo la activa. Sin membresía es una carga asistida. */
   async findCurrent(tx: Transaction, userId: string): Promise<Organization | undefined> {
     const [row] = await tx
       .select({
         ...summary,
+        role: sql<OrganizationRole | null>`${roles.code}`,
+        ownerAccepted: sql<boolean>`${organizations.ownerAcceptedAt} is not null`,
         listingLimit: organizations.listingLimit,
         permissions: sql<Organization['permissions']>`array(
-          select p.code from role_permissions rp join permissions p on p.id = rp.permission_id
-          where rp.role_id = ${memberships.roleId} order by p.code)`,
+          select p.code from permissions p where app.has_permission(p.code) order by p.code)`,
       })
       .from(organizations)
-      .innerJoin(memberships, eq(memberships.organizationId, organizations.id))
-      .innerJoin(roles, eq(roles.id, memberships.roleId))
-      .where(eq(memberships.userId, userId));
+      .leftJoin(
+        memberships,
+        and(
+          eq(memberships.organizationId, organizations.id),
+          eq(memberships.userId, userId),
+          eq(memberships.status, 'ACTIVE'),
+        ),
+      )
+      .leftJoin(roles, eq(roles.id, memberships.roleId));
     return row;
   }
 
@@ -79,6 +87,12 @@ export class OrganizationsRepository {
       .innerJoin(cities, eq(cities.id, organizationLegalInfo.notificationCityId))
       .innerJoin(departments, eq(departments.id, cities.departmentId));
     return row;
+  }
+
+  async saveLegalInfo(tx: Transaction, legal: SaveLegalInfoInput) {
+    await tx.execute(sql`select app.save_legal_info(${legal.legalName}, ${legal.documentType},
+      ${legal.documentNumber}, ${legal.notificationAddress}, ${legal.notificationCityId},
+      ${legal.phone})`);
   }
 
   async listMembers(tx: Transaction): Promise<Member[]> {

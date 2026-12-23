@@ -1,10 +1,38 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Alert } from '@/components/ui/alert';
 import { cx } from '@/lib/cx';
 import { ROLE_LABELS } from './labels';
 import type { PanelContext } from './load-panel';
 
 type Section = 'inicio' | 'negocios' | 'publicaciones' | 'equipo' | 'datos';
+
+/** Incorporación asistida: nada se publica hasta que un propietario confirme (CA-07). */
+function PendingAcceptance({ organization }: Pick<PanelContext, 'organization'>) {
+  if (organization.role === null) {
+    return (
+      <Alert title="Carga asistida">
+        Preparas esta organización hasta que su propietario la acepte. Desde entonces ya no podrás
+        entrar.{' '}
+        <Link href={`/admin/organizaciones/${organization.id}`} className="font-semibold underline">
+          Volver a la administración
+        </Link>
+      </Alert>
+    );
+  }
+  return (
+    <Alert tone="warning" title="Falta confirmar los datos legales">
+      Hasta entonces no se puede publicar ni verificar ningún negocio.{' '}
+      {organization.permissions.includes('org.manage') ? (
+        <Link href={`/panel/${organization.id}/datos`} className="font-semibold underline">
+          Confirmar los datos
+        </Link>
+      ) : (
+        'Debe hacerlo un propietario.'
+      )}
+    </Alert>
+  );
+}
 
 /** Marco del panel: organización activa, cambio de organización y menú según permisos. */
 export function PanelShell({
@@ -24,7 +52,7 @@ export function PanelShell({
     { id: 'inicio', href: base, label: 'Inicio', visible: true },
     { id: 'negocios', href: `${base}/negocios`, label: 'Negocios', visible: true },
     { id: 'publicaciones', href: `${base}/publicaciones`, label: 'Publicaciones', visible: true },
-    { id: 'equipo', href: `${base}/equipo`, label: 'Equipo', visible: true },
+    { id: 'equipo', href: `${base}/equipo`, label: 'Equipo', visible: organization.role !== null },
     {
       id: 'datos',
       href: `${base}/datos`,
@@ -42,7 +70,9 @@ export function PanelShell({
         <div className="min-w-0">
           <p className="text-sm text-muted">Panel de</p>
           <p className="text-xl font-bold break-words">{organization.name}</p>
-          <p className="text-sm text-muted">Tu rol: {ROLE_LABELS[organization.role]}</p>
+          <p className="text-sm text-muted">
+            Tu rol: {organization.role ? ROLE_LABELS[organization.role] : 'Plataforma'}
+          </p>
         </div>
         {/* La clave cierra el menú al pasar a otra organización o sección. */}
         <details key={`${organization.id}-${section}`} className="relative">
@@ -93,6 +123,7 @@ export function PanelShell({
         </ul>
       </nav>
       <h1 className="text-2xl font-bold">{title}</h1>
+      {!organization.ownerAccepted && <PendingAcceptance organization={organization} />}
       {children}
     </div>
   );

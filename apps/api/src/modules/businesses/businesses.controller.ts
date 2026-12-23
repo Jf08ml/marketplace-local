@@ -85,6 +85,18 @@ export class BusinessesController {
     await this.businesses.archive(actor(session, org), businessId);
   }
 
+  @Post(':businessId/verification')
+  @HttpCode(200)
+  @OrganizationAccess('business.manage')
+  @ApiResult(200, businessSchema, 401, 403, 404, 409)
+  submitVerification(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('businessId', UuidPipe) businessId: string,
+  ) {
+    return this.businesses.submitVerification(actor(session, org), businessId);
+  }
+
   @Put(':businessId/logo')
   @OrganizationAccess('business.manage')
   @ApiResult(200, businessSchema, 400, 401, 403, 404, 409)

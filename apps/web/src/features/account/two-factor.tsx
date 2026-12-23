@@ -70,9 +70,7 @@ export function TwoFactor({ enabled }: { enabled: boolean }) {
             </ul>
           </div>
         )}
-        <ButtonLink href="/cuenta" variant="secondary">
-          Volver a mi cuenta
-        </ButtonLink>
+        <ButtonLink href="/admin">Ir a la administración</ButtonLink>
       </>
     );
   }

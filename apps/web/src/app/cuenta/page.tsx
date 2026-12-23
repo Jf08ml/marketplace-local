@@ -43,11 +43,17 @@ export default async function AccountPage() {
               ? 'Segundo factor comprobado en esta sesión.'
               : 'Requiere el segundo factor.'}
           </p>
-          {!me.twoFactor.verified && (
-            <ButtonLink href="/admin/segundo-factor" variant="secondary">
-              {me.twoFactor.enabled ? 'Comprobar segundo factor' : 'Configurar segundo factor'}
-            </ButtonLink>
-          )}
+          <div>
+            {me.twoFactor.verified ? (
+              <ButtonLink href="/admin" variant="secondary">
+                Ir a la administración
+              </ButtonLink>
+            ) : (
+              <ButtonLink href="/admin/segundo-factor" variant="secondary">
+                {me.twoFactor.enabled ? 'Comprobar segundo factor' : 'Configurar segundo factor'}
+              </ButtonLink>
+            )}
+          </div>
         </Card>
       )}
       <Card className="grid gap-4">

@@ -39,8 +39,10 @@ export class OrganizationGuard implements CanActivate {
     const organization = isUuid(orgId)
       ? await this.organizations.findCurrent(request.auth!.userId, orgId)
       : undefined;
+    // Sin rol es la plataforma en una carga asistida: exige el segundo factor, como /admin.
+    const allowed = organization && (organization.role || request.auth!.twoFactorVerified);
     // Ajena, suspendida o inexistente: misma respuesta, para no confirmar que existe (CA-05).
-    if (!organization) throw new NotFoundException(ORGANIZATION_ERRORS.ORGANIZATION_NOT_FOUND);
+    if (!allowed) throw new NotFoundException(ORGANIZATION_ERRORS.ORGANIZATION_NOT_FOUND);
     const permission = this.reflector.get<Permission | undefined>(PERMISSION, context.getHandler());
     if (permission && !organization.permissions.includes(permission)) {
       throw new ForbiddenException(ORGANIZATION_ERRORS.PERMISSION_REQUIRED);
@@ -51,7 +53,8 @@ export class OrganizationGuard implements CanActivate {
 }
 
 /**
- * Obligatorio en toda ruta con `:orgId`: exige sesión, membresía activa y, si se indica, un permiso.
+ * Obligatorio en toda ruta con `:orgId`: exige sesión, membresía activa (o carga asistida) y, si se
+ * indica, un permiso.
  * La base vuelve a comprobarlo con RLS y en cada función.
  */
 export const OrganizationAccess = (permission?: Permission) =>

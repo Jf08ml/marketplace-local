@@ -3,7 +3,12 @@ import { imageSchema } from './media.js';
 import { phoneSchema } from './organizations.js';
 import { positionSchema } from './position.js';
 import { coverageSchema, saveServiceProfileSchema } from './services.js';
-import { BRANCH_STATUSES, BUSINESS_STATUSES, LOCATION_VISIBILITIES } from './statuses.js';
+import {
+  BRANCH_STATUSES,
+  BUSINESS_STATUSES,
+  LOCATION_VISIBILITIES,
+  VERIFICATION_STATUSES,
+} from './statuses.js';
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export const MAX_BUSINESS_CATEGORIES = 10;
@@ -121,6 +126,12 @@ export const businessSchema = businessSummarySchema.extend({
   privateBase: locationOutputSchema.nullable(),
   serviceProfile: saveServiceProfileSchema.nullable(),
   coverage: coverageSchema.nullable(),
+  /** Nulo si nunca se aprobó, o si cambiaron los datos legales y falta comprobarlos. */
+  verifiedAt: z.iso.datetime().nullable(),
+  /** La más reciente. `message` es lo que pidió la plataforma. */
+  verification: z
+    .object({ status: z.enum(VERIFICATION_STATUSES), message: z.string().nullable() })
+    .nullable(),
 });
 
 export type OpeningHours = z.infer<typeof openingHoursSchema>;

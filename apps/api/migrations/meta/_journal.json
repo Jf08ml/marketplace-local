@@ -169,6 +169,20 @@
       "when": 1798043413407,
       "tag": "0023_listing_access",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798044496769,
+      "tag": "0024_business_verifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798044499315,
+      "tag": "0025_platform_access",
+      "breakpoints": true
     }
   ]
 }

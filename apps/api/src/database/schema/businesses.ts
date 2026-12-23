@@ -20,7 +20,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { categories } from './catalog.js';
-import { createdAt, id, oneOf, updatedAt } from './columns.js';
+import { createdAt, id, instant, oneOf, updatedAt } from './columns.js';
 import { users } from './identity.js';
 import { mediaAssets } from './media.js';
 import { organizations } from './organizations.js';
@@ -32,7 +32,6 @@ const organizationId = () =>
     .notNull()
     .references(() => organizations.id);
 
-/** `verified_at` llega con la verificación (S3-02). */
 export const businesses = pgTable(
   'businesses',
   {
@@ -45,6 +44,7 @@ export const businesses = pgTable(
     whatsappPhone: text(),
     publicPhone: text(),
     status: text({ enum: BUSINESS_STATUSES }).notNull().default('DRAFT'),
+    verifiedAt: instant(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     createdBy: uuid().references(() => users.id),

@@ -23,6 +23,21 @@ export const BUSINESS_STATUSES = [
   'SUSPENDED',
   'ARCHIVED',
 ] as const;
+export const VERIFICATION_STATUSES = [
+  'SUBMITTED',
+  'IN_REVIEW',
+  'NEEDS_INFO',
+  'APPROVED',
+  'REJECTED',
+] as const;
+export const VERIFICATION_METHODS = [
+  'VISIT',
+  'CALL',
+  'PUBLIC_REGISTRY',
+  'DOCUMENT_REVIEW',
+] as const;
+/** Comprobaciones posibles al verificar. */
+export const VERIFICATION_CHECKS = ['IDENTITY', 'CONTACT', 'LOCATION', 'ACTIVITY'] as const;
 export const BRANCH_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
 export const LOCATION_VISIBILITIES = ['PUBLIC', 'APPROXIMATE', 'HIDDEN'] as const;
 export const COVERAGE_AREA_TYPES = ['CITY', 'NEIGHBORHOOD', 'RADIUS'] as const;

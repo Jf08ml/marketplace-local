@@ -17,6 +17,7 @@ import {
   businessCategories,
   businesses,
   businessLocations,
+  businessVerifications,
   categories,
   cities,
   mediaAssets,
@@ -80,6 +81,7 @@ export class BusinessesRepository {
         whatsappPhone: businesses.whatsappPhone,
         publicPhone: businesses.publicPhone,
         logoKeys: mediaAssets.variants,
+        verifiedAt: businesses.verifiedAt,
       })
       .from(businesses)
       .leftJoin(mediaAssets, eq(mediaAssets.id, businesses.logoMediaId))
@@ -119,6 +121,14 @@ export class BusinessesRepository {
       .from(businessLocations)
       .where(eq(businessLocations.businessId, businessId));
 
+    const { status, messageToBusiness: message } = businessVerifications;
+    const [verification] = await tx
+      .select({ status, message })
+      .from(businessVerifications)
+      .where(eq(businessVerifications.businessId, businessId))
+      .orderBy(desc(businessVerifications.id))
+      .limit(1);
+
     const locations = new Map<string | null, BusinessLocation>(
       locationRows.map(({ branchId, latitude, longitude, ...location }) => [
         branchId,
@@ -130,6 +140,8 @@ export class BusinessesRepository {
     );
     return {
       ...business,
+      verifiedAt: business.verifiedAt?.toISOString() ?? null,
+      verification: verification ?? null,
       primaryCategoryId: chosen.find((category) => category.isPrimary)!.id,
       otherCategoryIds: chosen.filter((category) => !category.isPrimary).map(({ id }) => id),
       branches: branchRows.map((branch): Branch => ({
@@ -173,6 +185,10 @@ export class BusinessesRepository {
 
   async archive(tx: Transaction, businessId: string) {
     await tx.execute(sql`select app.archive_business(${businessId})`);
+  }
+
+  async submitVerification(tx: Transaction, businessId: string) {
+    await tx.execute(sql`select app.submit_verification(${businessId})`);
   }
 
   /** Nulo quita el logo. */

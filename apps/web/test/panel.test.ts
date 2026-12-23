@@ -12,6 +12,8 @@ const WORKED = '01900000-0000-7000-8000-000000000004';
 const BUSINESS = '01900000-0000-7000-8000-000000000005';
 const BRANCH = '01900000-0000-7000-8000-000000000006';
 const LISTING = '01900000-0000-7000-8000-000000000007';
+const ASSISTED = '01900000-0000-7000-8000-000000000008';
+const VERIFICATION = '01900000-0000-7000-8000-000000000009';
 
 const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN' | 'EMPLOYEE') => ({
   id,
@@ -20,6 +22,7 @@ const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN' | 'EMPLO
   type: 'COMPANY',
   status: 'ACTIVE',
   listingLimit: 200,
+  ownerAccepted: true,
   permissions: ROLE_PERMISSIONS[role],
 });
 const owned = organization(OWNED, 'Organización propia', 'OWNER');
@@ -70,6 +73,14 @@ const business = {
     center: { latitude: 2.9, longitude: -75.2 },
     radiusM: 2500,
   },
+  verifiedAt: null,
+  verification: null,
+};
+const complete = { ...business, whatsappPhone: '+573000000000' };
+const needsInfo = {
+  ...complete,
+  status: 'PENDING_VERIFICATION',
+  verification: { status: 'NEEDS_INFO', message: 'El WhatsApp no responde.' },
 };
 const listing = {
   id: LISTING,
@@ -119,6 +130,9 @@ let web: Awaited<ReturnType<typeof startNext>>;
 let own: unknown[];
 let calls: string[];
 let received: object[];
+let assistedRole: string | null;
+let shown: object;
+let me: { platformAdmin: boolean; twoFactor: { enabled: boolean; verified: boolean } };
 
 beforeAll(async () => {
   // API simulada: solo las lecturas que hace el panel.
@@ -130,8 +144,50 @@ beforeAll(async () => {
         id: 'u1',
         email: 'u1@example.test',
         fullName: 'Persona de prueba',
-        platformAdmin: false,
-        twoFactor: { enabled: false, verified: false },
+        ...me,
+      },
+      [`v1/orgs/${ASSISTED}`]: {
+        ...organization(ASSISTED, 'Organización asistida', 'OWNER'),
+        ownerAccepted: false,
+        role: assistedRole,
+        ...(!assistedRole && { permissions: ['business.manage', 'listings.edit'] }),
+      },
+      [`v1/orgs/${ASSISTED}/businesses/${BUSINESS}`]: complete,
+      'v1/admin/verifications': {
+        items: [
+          {
+            id: VERIFICATION,
+            status: 'IN_REVIEW',
+            submittedAt: '2026-12-20T15:00:00.000Z',
+            business,
+            organization: owned,
+          },
+        ],
+      },
+      [`v1/admin/verifications/${VERIFICATION}`]: {
+        id: VERIFICATION,
+        status: 'IN_REVIEW',
+        submittedAt: '2026-12-20T15:00:00.000Z',
+        message: null,
+        business: { ...complete, status: 'PENDING_VERIFICATION' },
+        organization: owned,
+      },
+      'v1/admin/listings': { items: [{ ...listing, business }] },
+      [`v1/admin/listings/${LISTING}`]: {
+        listing: { ...listing, status: 'PENDING_REVIEW' },
+        business: { ...business, status: 'ACTIVE' },
+      },
+      'v1/admin/organizations?q=asis': {
+        items: [{ ...owned, id: ASSISTED, name: 'Organización asistida', ownerAccepted: false }],
+      },
+      [`v1/admin/organizations/${ASSISTED}`]: {
+        ...owned,
+        id: ASSISTED,
+        name: 'Organización asistida',
+        ownerAccepted: false,
+        hasOwner: false,
+        businesses: [business],
+        ownerInvitation: null,
       },
       'v1/orgs': { items: own },
       'v1/invitations': { items: received },
@@ -169,7 +225,7 @@ beforeAll(async () => {
       },
       [`v1/orgs/${WORKED}`]: worked,
       [`v1/orgs/${OWNED}/businesses`]: { items: [business] },
-      [`v1/orgs/${OWNED}/businesses/${BUSINESS}`]: business,
+      [`v1/orgs/${OWNED}/businesses/${BUSINESS}`]: shown,
       [`v1/orgs/${WORKED}/businesses`]: { items: [business] },
       [`v1/orgs/${WORKED}/businesses/${BUSINESS}`]: business,
       ...Object.fromEntries(
@@ -225,6 +281,9 @@ beforeEach(() => {
   own = [owned, managed];
   received = [];
   calls = [];
+  assistedRole = null;
+  shown = business;
+  me = { platformAdmin: false, twoFactor: { enabled: false, verified: false } };
 });
 
 const get = async (path: string, cookie = 'session=valida') => {
@@ -364,6 +423,122 @@ describe('negocios', () => {
       const { response, body } = await get(path);
       expect(response.status, path).toBe(404);
       expect(body).toContain('No encontramos lo que buscas');
+    }
+  });
+});
+
+describe('verificación del negocio', () => {
+  const url = (org: string) => `/panel/${org}/negocios/${BUSINESS}`;
+
+  it('ofrece enviarlo solo cuando está completo', async () => {
+    expect((await get(url(OWNED))).body).not.toContain('Enviar a verificación<');
+    shown = complete;
+    expect((await get(url(OWNED))).body).toContain('Enviar a verificación<');
+  });
+
+  it('muestra qué pidió la plataforma y deja reenviar', async () => {
+    shown = needsInfo;
+    const { body } = await get(url(OWNED));
+    expect(body).toContain('El WhatsApp no responde.');
+    expect(body).toContain('Enviar de nuevo');
+  });
+
+  it('informa que se revisa y cuándo se verificó', async () => {
+    shown = { ...needsInfo, verification: { status: 'SUBMITTED', message: null } };
+    const reviewing = await get(url(OWNED));
+    expect(reviewing.body).toContain('Estamos verificando los datos');
+    expect(reviewing.body).not.toContain('Enviar de nuevo');
+    shown = {
+      ...complete,
+      status: 'ACTIVE',
+      verifiedAt: '2026-12-21T15:00:00.000Z',
+      verification: { status: 'APPROVED', message: null },
+    };
+    expect((await get(url(OWNED))).body.replaceAll('<!-- -->', '')).toContain(
+      'Datos verificados el 21 de diciembre de 2026',
+    );
+  });
+});
+
+describe('organización sin aceptar (CA-07)', () => {
+  it('lleva al propietario a confirmar los datos legales', async () => {
+    assistedRole = 'OWNER';
+    expect((await get(`/panel/${ASSISTED}`)).body).toContain('Falta confirmar los datos legales');
+    expect((await get(`/panel/${ASSISTED}/datos`)).location).toBe(
+      `/panel/${ASSISTED}/datos/editar`,
+    );
+    const { body } = await get(`/panel/${ASSISTED}/datos/editar`);
+    expect(body).toContain('Confirmar y aceptar');
+    expect(body).toContain('términos de uso');
+    expect(calls).not.toContain(`v1/orgs/${ASSISTED}/legal-info`);
+  });
+
+  it('la plataforma carga datos, sin equipo, datos legales ni envío a verificación', async () => {
+    const { body } = await get(`/panel/${ASSISTED}/negocios/${BUSINESS}`);
+    expect(body).toContain('Carga asistida');
+    expect(body.replaceAll('<!-- -->', '')).toContain('Tu rol: Plataforma');
+    expect(body).toContain('Editar información');
+    expect(body).toContain('Que un propietario confirme los datos legales.');
+    for (const path of ['equipo', 'datos']) {
+      expect(body).not.toContain(`href="/panel/${ASSISTED}/${path}"`);
+    }
+    expect((await get(`/panel/${ASSISTED}/datos/editar`)).response.status).toBe(404);
+  });
+
+  it('el propietario edita los datos ya confirmados', async () => {
+    const { body } = await get(`/panel/${OWNED}/datos/editar`);
+    expect(body).toContain('value="900000001"');
+    expect(body).toContain('volveremos a verificar');
+    expect(body).not.toContain('Confirmar y aceptar');
+  });
+});
+
+describe('administración de la plataforma', () => {
+  const PATHS = [
+    'verificaciones',
+    `verificaciones/${VERIFICATION}`,
+    'publicaciones',
+    `publicaciones/${LISTING}`,
+    'organizaciones?buscar=asis',
+    `organizaciones/${ASSISTED}`,
+  ];
+
+  it('no existe para quien no administra, ni se consulta la API', async () => {
+    for (const path of PATHS) {
+      const { response, body } = await get(`/admin/${path}`);
+      expect(response.status, path).toBe(404);
+      expect(body).toContain('No encontramos la página');
+    }
+    expect(calls.filter((path) => path.startsWith('v1/admin'))).toEqual([]);
+    expect((await get('/admin/verificaciones', '')).location).toBe('/ingresar');
+  });
+
+  it('exige el segundo factor en cada página', async () => {
+    me = { platformAdmin: true, twoFactor: { enabled: true, verified: false } };
+    for (const path of PATHS) {
+      expect((await get(`/admin/${path}`)).location, path).toBe('/admin/segundo-factor');
+    }
+    expect(calls.filter((path) => path.startsWith('v1/admin'))).toEqual([]);
+  });
+
+  it('muestra las bandejas y las organizaciones', async () => {
+    me = { platformAdmin: true, twoFactor: { enabled: true, verified: true } };
+    const expected = [
+      ['Negocio de prueba', 'En revisión'],
+      ['Guardar decisión', 'Ver datos legales', 'Altico'],
+      ['Aspa de prueba'],
+      ['Aprobar y publicar', 'Desde $ 18.000'],
+      ['Organización asistida', 'Sin aceptar', 'Crear organización'],
+      ['Invitar al propietario', 'Cargar datos en su panel', 'Cambiar límite'],
+    ];
+    for (const [index, path] of PATHS.entries()) {
+      const { response, body } = await get(`/admin/${path}`);
+      expect(response.status, path).toBe(200);
+      for (const text of expected[index]!) expect(body, path).toContain(text);
+      // Revisar no es editar (CA-10).
+      for (const text of ['Editar información', 'Subir logo', 'Agregar fotos', '900000001']) {
+        expect(body, path).not.toContain(text);
+      }
     }
   });
 });

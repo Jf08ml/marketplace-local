@@ -240,7 +240,7 @@ Implementada en S2-12 (migraciones `0020` y `0021`). El panel solo lee, sin `tok
 
 `opening_hours` guarda hasta tres franjas por día (`mon` a `sun`) en hora local. Un día ausente es cerrado; el campo nulo es «sin informar». Una franja que pasa de medianoche se divide en dos días. Una sucursal no se borra: se marca `INACTIVE` y deja de ser pública.
 
-Implementadas en S2-03 (migraciones `0011` y `0012`). `logo_media_id` llegó con S2-06. Faltan `verified_at` (S3-02) y los promedios de reseñas, que se añadirán con esas funciones. El `slug` sale del nombre al crear el negocio y no cambia al renombrarlo.
+Implementadas en S2-03 (migraciones `0011` y `0012`). `logo_media_id` llegó con S2-06. `verified_at` llegó con S3-02. Faltan los promedios de reseñas, que se añadirán con esa función. El `slug` sale del nombre al crear el negocio y no cambia al renombrarlo.
 
 ## 5. Territorios y cobertura
 
@@ -526,13 +526,14 @@ El hash cambia cada día, así que los índices únicos equivalen a una vista di
 |---|---|---|
 | business_id | uuid FK | Una abierta por negocio, índice parcial |
 | status | text | `SUBMITTED`, `IN_REVIEW`, `NEEDS_INFO`, `APPROVED`, `REJECTED` |
-| submitted_by, reviewed_by | uuid FK | `reviewed_by` es nulo hasta la revisión |
+| submitted_by, submitted_at | uuid FK, timestamptz | Se renuevan al reenviar |
+| reviewed_by | uuid FK? | Nulo hasta que alguien toma la revisión |
 | method | text? | `VISIT`, `CALL`, `PUBLIC_REGISTRY`, `DOCUMENT_REVIEW` |
-| checklist | jsonb | Comprobaciones realizadas |
+| checklist | jsonb | `IDENTITY`, `CONTACT`, `LOCATION`, `ACTIVITY`. Aprobar exige las dos primeras |
 | message_to_business | text? | Obligatorio en `NEEDS_INFO` y `REJECTED` |
 | reviewed_at | timestamptz? | |
 
-Se registra **qué se comprobó**, sin guardar copias de cédulas.
+Se registra **qué se comprobó**, sin guardar copias de cédulas. Implementada en S3-02 (migraciones `0024` y `0025`). La organización ve el estado y el mensaje, no quién revisó ni cómo.
 
 **`reviews`** [T]
 
@@ -626,7 +627,7 @@ El mecanismo está en la [arquitectura](03-arquitectura-tecnica.md#74-solicitude
 | `businesses`, `branches`, `listings`, `product_offers`, `service_offers`, `listing_images` | Vista filtrada | Org.; estados ƒ | Tarea | Lee; edita solo si no fue aceptada; estados ƒ |
 | `business_locations`, `service_coverage_areas` | Vista según visibilidad | Org. | Tarea, solo lectura | Lee; edita solo si no fue aceptada |
 | `organizations` | ❌ | Lee org.; alta y cierre ƒ | ❌ | Lee; alta asistida; estado, límite y programa ƒ |
-| `organization_legal_info` | ❌ | Solo `OWNER` | ❌ | Alta asistida; lectura ƒ con motivo |
+| `organization_legal_info` | ❌ | Solo `OWNER`; cambios ƒ | ❌ | Lectura ƒ con motivo |
 | `memberships`, `membership_invitations` | ❌ | Lee org.; cambios ƒ | ❌ | Lee; invitación inicial ƒ |
 | `business_verifications` | ❌ | Lee org.; envío ƒ | ❌ | Lee; decisión ƒ |
 | `business_categories`, `service_profiles`, `service_profile_types` | Vista filtrada | Org. | Tarea, solo lectura | Lee; edita solo si no fue aceptada |
@@ -681,7 +682,7 @@ Al público, las reseñas llegan por una vista con las publicadas y sin identida
 | `users`, `user_profiles`, `user_consents` | ❌ | Los propios | ƒ para el aviso de la tarea | Lee estado; datos de contacto ƒ con motivo |
 | Autenticación | ❌ | ❌ | ❌ | ❌ |
 
-La matriz es el destino: `app_worker` y `app_platform` reciben cada acceso en la tarea que lo use. En negocios y ubicaciones aún no tienen ninguno (S3-04 y S3-02).
+La matriz es el destino: `app_worker` y `app_platform` reciben cada acceso en la tarea que lo use. `app_platform` lee negocios, ubicaciones y publicaciones desde S3-02; `app_worker` los leerá con S3-04.
 
 `app_auth` accede a las tablas de autenticación y a los campos necesarios de `users`. Los permisos finos, como `imports.run`, se comprueban en la API y dentro de cada función de escritura.
 
