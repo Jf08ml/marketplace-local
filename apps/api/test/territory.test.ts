@@ -125,6 +125,17 @@ describe('acceso a los catálogos', () => {
     );
     expect(rows).toEqual([
       {
+        table_name: 'branches',
+        columns: 'id,business_id,name,phone,whatsapp_phone,opening_hours,is_primary',
+      },
+      { table_name: 'business_categories', columns: 'business_id,category_id,is_primary' },
+      {
+        table_name: 'business_locations',
+        columns:
+          'business_id,branch_id,city_id,neighborhood_id,visibility,address,address_notes,position',
+      },
+      { table_name: 'businesses', columns: 'id,name,slug,description,whatsapp_phone,public_phone' },
+      {
         table_name: 'categories',
         columns: 'id,parent_id,name,slug,allowed_listing_types,sort_order',
       },

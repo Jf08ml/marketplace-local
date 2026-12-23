@@ -97,7 +97,11 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `GET /v1/orgs/:orgId` · `/members` | Miembro | Organización, rol, permisos y equipo (S2-01) |
 | `GET /v1/orgs/:orgId/legal-info` | `org.manage` | Datos legales (S2-01) |
 | `PATCH /v1/orgs/:orgId/members/:id` · `POST .../:id/revoke` | `members.manage` | Cambiar rol y retirar (S2-01) |
-| `POST /v1/orgs/:orgId/businesses` | `business.manage` | Crear negocio |
+| `GET /v1/orgs/:orgId/businesses` · `/:id` | Miembro | Negocios, con sus sucursales y ubicaciones (S2-03) |
+| `POST /v1/orgs/:orgId/businesses` · `PUT .../:id` | `business.manage` | Crear y editar negocio (S2-03) |
+| `POST .../businesses/:id/branches` · `PUT .../branches/:branchId` | `business.manage` | Sucursal con horario y ubicación (S2-03) |
+| `PUT` · `DELETE .../businesses/:id/private-base` | `business.manage` | Base de quien no atiende en un local (S2-03) |
+| `POST .../businesses/:id/archive` | `org.manage` | Archivar (S2-03) |
 | `POST /v1/orgs/:orgId/businesses/:id/verification` | `business.manage` | Enviar a verificación |
 | `POST /v1/orgs/:orgId/listings` · `PATCH .../:id` | `listings.edit` | Crear y editar |
 | `POST /v1/orgs/:orgId/listings/:id/publish` · `/pause` · `/archive` | `listings.publish` | Cambiar estado |
@@ -250,6 +254,7 @@ El proveedor aceptado lee dirección y teléfono solo en `ACCEPTED`, `IN_PROGRES
 |---|---|---|
 | `create_organization` | Usuario, desde su cuenta | Organización, datos legales, propietario y auditoría |
 | `change_member_role`, `revoke_member` | `members.manage`; propietarios, solo otro propietario | Membresía y auditoría; siempre queda un propietario activo |
+| `archive_business` | `org.manage` | Estado del negocio y auditoría |
 | `submit_service_request` | Cliente | Solicitud, datos privados, fotos, destinatarios, avisos |
 | `cancel_service_request` | Cliente o proveedor aceptado | Estado, historial, cierre de cotizaciones y destinatarios |
 | `mark_request_viewed`, `decline_request` | Destinatario | Estado del destinatario |

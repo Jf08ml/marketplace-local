@@ -24,3 +24,8 @@ export function translateDatabaseError(error: unknown, messages: Record<string, 
   const message = cause?.message ? messages[cause.message] : undefined;
   return Exception && message ? new Exception(message) : error;
 }
+
+/** Nombre de la regla que impidió guardar, para dar un mensaje concreto. */
+export function violatedConstraint(error: unknown): string | undefined {
+  return (error as { cause?: { constraint?: string } } | null)?.cause?.constraint;
+}

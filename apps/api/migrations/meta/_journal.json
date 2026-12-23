@@ -78,6 +78,20 @@
       "when": 1797980115015,
       "tag": "0010_neiva_neighborhoods",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797988219013,
+      "tag": "0011_businesses",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797988222227,
+      "tag": "0012_business_access",
+      "breakpoints": true
     }
   ]
 }

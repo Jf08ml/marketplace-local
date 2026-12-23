@@ -236,6 +236,10 @@ El MVP no permite roles personalizados.
 | is_primary | boolean | Una por negocio, índice parcial |
 | status | text | `ACTIVE`, `INACTIVE` |
 
+`opening_hours` guarda hasta tres franjas por día (`mon` a `sun`) en hora local. Un día ausente es cerrado; el campo nulo es «sin informar». Una franja que pasa de medianoche se divide en dos días. Una sucursal no se borra: se marca `INACTIVE` y deja de ser pública.
+
+Implementadas en S2-03 (migraciones `0011` y `0012`). Faltan `logo_media_id` (S2-06), `verified_at` (S3-02) y los promedios de reseñas, que se añadirán con esas funciones. El `slug` sale del nombre al crear el negocio y no cambia al renombrarlo.
+
 ## 5. Territorios y cobertura
 
 | Tabla | Campos | Reglas |
@@ -261,7 +265,7 @@ Implementadas en S2-02 (migraciones `0007` a `0010`), sin la columna `boundary`,
 | position | geography(Point,4326)? | Obligatoria si es `PUBLIC` |
 | visibility | text | `PUBLIC`, `APPROXIMATE`, `HIDDEN` |
 
-Índice: GiST `(position)`. La vista pública solo entrega la posición exacta si es `PUBLIC`.
+Índice: GiST `(position)`. La vista pública solo entrega la posición exacta si es `PUBLIC`. Implementada en S2-03: `HIDDEN` por defecto, `APPROXIMATE` exige barrio y la base privada nunca es `PUBLIC`. **Mientras los barrios no tengan centro, una ubicación aproximada sale sin punto, solo con el barrio.** Solo se aceptan ciudades con `is_active`.
 
 **`service_coverage_areas`** [T]
 
@@ -668,6 +672,8 @@ Al público, las reseñas llegan por una vista con las publicadas y sin identida
 | `activity_logs` | ❌ | Lee org.; inserta ƒ | Inserta ƒ | ❌ |
 | `users`, `user_profiles`, `user_consents` | ❌ | Los propios | ƒ para el aviso de la tarea | Lee estado; datos de contacto ƒ con motivo |
 | Autenticación | ❌ | ❌ | ❌ | ❌ |
+
+La matriz es el destino: `app_worker` y `app_platform` reciben cada acceso en la tarea que lo use. En negocios y ubicaciones aún no tienen ninguno (S3-04 y S3-02).
 
 `app_auth` accede a las tablas de autenticación y a los campos necesarios de `users`. Los permisos finos, como `imports.run`, se comprueban en la API y dentro de cada función de escritura.
 
