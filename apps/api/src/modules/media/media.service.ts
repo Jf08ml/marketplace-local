@@ -30,7 +30,7 @@ export class MediaService {
     if (!this.storage.configured) {
       throw new ServiceUnavailableException('Subir imágenes todavía no está disponible.');
     }
-    this.limiter.consume([{ key: `media:create:${actor.userId}`, limit: 60, windowMs: HOUR }]);
+    this.limiter.consume([{ key: `media:create:${actor.userId}`, limit: 200, windowMs: HOUR }]);
     const media = await this.run(actor, async (tx) => {
       const { rows } = await tx.execute<{ id: string; storage_key: string }>(
         sql`select * from app.create_media(${input.purpose}, ${input.filename})`,

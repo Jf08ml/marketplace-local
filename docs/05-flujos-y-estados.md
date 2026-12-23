@@ -179,7 +179,17 @@ stateDiagram-v2
 - El límite es por organización. Cuentan `PUBLISHED`, `PAUSED` y `PENDING_REVIEW`.
 - Precio y disponibilidad se informan una vez para todo el negocio, no por sucursal.
 - Al terminar el programa Fundadores, el excedente se pausa según las [condiciones](02-prd-mvp.md#12-programa-negocios-fundadores); no se borra.
-- Las alertas son reglas simples: palabras prohibidas, precio atípico o enlaces. No hay moderación automática por IA.
+- Las alertas son reglas simples: palabras prohibidas, precio atípico o enlaces. No hay moderación automática por IA. S3-01 implementa solo la de enlaces; las otras dos esperan una lista de palabras y unos umbrales aprobados.
+
+**Precisiones de S3-01:**
+- Mientras el negocio no esté `ACTIVE`, todo lo que se publica queda `PENDING_REVIEW`. El negocio puede corregirlo, pero no retirarlo ni archivarlo.
+- Volver a publicar una pausada comprueba de nuevo el negocio y las alertas, así que puede pasar a `PENDING_REVIEW`.
+- Si la organización ya supera su límite, volver a publicar cuenta solo las publicadas y en revisión. Así el propietario elige cuáles conserva.
+- Las publicaciones de negocios archivados no cuentan para el límite.
+- Guardar una `REJECTED` la devuelve a `DRAFT` y conserva el motivo. Editar una `SUSPENDED` no cambia su estado.
+- La foto y la descripción se recomiendan, pero no son obligatorias.
+- Cambiar el precio o la disponibilidad, o pulsar «Sigue vigente», renueva la fecha de confirmación. Cambiar el texto no.
+- Un empleado crea y edita, pero no publica, pausa ni archiva.
 
 ## F6. Importación masiva
 

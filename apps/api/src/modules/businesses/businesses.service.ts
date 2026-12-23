@@ -14,13 +14,13 @@ import type {
   ServiceProfile,
 } from '@marketplace/contracts';
 import { translateDatabaseError, violatedConstraint } from '../../common/database-error.js';
+import { businessSlug } from '../../common/slug.js';
 import { DatabaseService, type Transaction } from '../../database/database.service.js';
 import { RateLimiter } from '../auth/index.js';
 import { Storage } from '../media/index.js';
 import { BUSINESS_ERRORS } from './business-errors.js';
 import { BusinessesRepository, type Actor } from './businesses.repository.js';
 import { ServicesRepository } from './services.repository.js';
-import { businessSlug } from './slug.js';
 
 const HOUR = 3_600_000;
 const SLUG_ATTEMPTS = 4;
@@ -163,12 +163,7 @@ export class BusinessesService {
   }
 
   private logoUrls(keys: Image | null): Image | null {
-    if (!keys || !this.storage.configured) return null;
-    return {
-      small: this.storage.publicUrl(keys.small),
-      medium: this.storage.publicUrl(keys.medium),
-      large: this.storage.publicUrl(keys.large),
-    };
+    return keys && this.storage.publicUrls(keys);
   }
 
   private async checkCategories(tx: Transaction, input: SaveBusinessInput) {

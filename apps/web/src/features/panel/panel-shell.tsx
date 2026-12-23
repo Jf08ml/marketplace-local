@@ -4,7 +4,7 @@ import { cx } from '@/lib/cx';
 import { ROLE_LABELS } from './labels';
 import type { PanelContext } from './load-panel';
 
-type Section = 'inicio' | 'negocios' | 'equipo' | 'datos';
+type Section = 'inicio' | 'negocios' | 'publicaciones' | 'equipo' | 'datos';
 
 /** Marco del panel: organización activa, cambio de organización y menú según permisos. */
 export function PanelShell({
@@ -23,6 +23,7 @@ export function PanelShell({
   const links = [
     { id: 'inicio', href: base, label: 'Inicio', visible: true },
     { id: 'negocios', href: `${base}/negocios`, label: 'Negocios', visible: true },
+    { id: 'publicaciones', href: `${base}/publicaciones`, label: 'Publicaciones', visible: true },
     { id: 'equipo', href: `${base}/equipo`, label: 'Equipo', visible: true },
     {
       id: 'datos',

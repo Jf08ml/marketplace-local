@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Image } from '@marketplace/contracts';
 import { AwsClient, AwsV4Signer } from 'aws4fetch';
 import { ENV, type Env, type WorkerEnv } from '../../config/env.js';
 
@@ -83,6 +84,16 @@ export class Storage {
 
   publicUrl(key: string): string {
     return `${this.require().S3_PUBLIC_URL}/${key}`;
+  }
+
+  /** Los tres tamaños de una imagen. `null` si no hay almacenamiento configurado. */
+  publicUrls(keys: Image): Image | null {
+    if (!this.configured) return null;
+    return {
+      small: this.publicUrl(keys.small),
+      medium: this.publicUrl(keys.medium),
+      large: this.publicUrl(keys.large),
+    };
   }
 
   private async delete(bucket: string, key: string) {

@@ -4,6 +4,7 @@ import sharp from 'sharp';
 /** Lado mayor de cada tamaño, en píxeles. No se agranda una imagen pequeña. */
 const SIDES: Record<MediaPurpose, Record<ImageSize, number>> = {
   BUSINESS_LOGO: { small: 96, medium: 256, large: 512 },
+  LISTING_IMAGE: { small: 320, medium: 800, large: 1600 },
 };
 const MIME: Record<string, string> = {
   jpeg: 'image/jpeg',

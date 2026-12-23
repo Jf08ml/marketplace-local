@@ -26,7 +26,7 @@ export default async function PanelHomePage({ params }: PageProps<'/panel/[org]'
         </dl>
       </Card>
       <p className="text-sm text-muted">
-        Empieza por «Negocios». Las publicaciones todavía están en construcción.
+        Empieza por «Negocios» y después crea tus «Publicaciones».
       </p>
     </PanelShell>
   );

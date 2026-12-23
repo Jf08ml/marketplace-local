@@ -19,3 +19,7 @@ export function businessSlug(name: string, attempt: number): string {
   if (base && attempt === 0) return base;
   return `${base || 'negocio'}-${randomBytes(3).toString('hex')}`;
 }
+
+/** Para títulos que se repiten entre negocios: siempre lleva sufijo. */
+export const randomSlug = (title: string, fallback: string) =>
+  `${slugify(title) || fallback}-${randomBytes(4).toString('hex')}`;

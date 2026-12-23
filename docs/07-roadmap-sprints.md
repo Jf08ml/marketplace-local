@@ -142,6 +142,7 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 - S2-02: añadir la ciudad de notificación a los datos legales, obligatoria. **Hecho.**
 - S2-04: `service_types` se crea con el perfil de servicios. **Hecho.**
 - S3-02: decidir qué cambios obligan a verificar de nuevo un negocio `ACTIVE`; hoy se puede editar sin revisión.
+- S3-02: al activar un negocio, publicar sus publicaciones `PENDING_REVIEW` sin alertas y dejar en revisión las demás.
 - S3-03: página con la atribución de las [fuentes de datos](fuentes-de-datos.md).
 - S2-05: impedir que el worker reactive tareas terminadas ([H-1](pruebas/s1-09-aislamiento.md#hallazgos)), con su prueba. **Hecho.**
 
@@ -162,6 +163,9 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 | S3-08 | Planificación y documentación | P0 | 3 | Ninguna |
 | S3-09 | Reserva | | 7 | |
 | | **Total** | | **80** | |
+
+**Avance:**
+- **S3-01, terminada en local el 23 de diciembre de 2026:** publicaciones de productos y servicios con precio, disponibilidad, hasta 8 fotos, estados y límite, en la API y el panel. Todavía no hay página pública (S3-03) ni búsqueda (S3-04), y ningún negocio puede activarse hasta S3-02, así que lo publicado queda en revisión. Falta definir las palabras prohibidas y el precio atípico.
 
 **Entregables:** recorrido registro → verificación → publicación → búsqueda.
 **Terminado cuando:** se cumplen CA-01, CA-05, CA-07, CA-08 y CA-09.

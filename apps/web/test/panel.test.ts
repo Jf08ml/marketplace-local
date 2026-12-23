@@ -11,6 +11,7 @@ const FOREIGN = '01900000-0000-7000-8000-000000000003';
 const WORKED = '01900000-0000-7000-8000-000000000004';
 const BUSINESS = '01900000-0000-7000-8000-000000000005';
 const BRANCH = '01900000-0000-7000-8000-000000000006';
+const LISTING = '01900000-0000-7000-8000-000000000007';
 
 const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN' | 'EMPLOYEE') => ({
   id,
@@ -69,6 +70,40 @@ const business = {
     center: { latitude: 2.9, longitude: -75.2 },
     radiusM: 2500,
   },
+};
+const listing = {
+  id: LISTING,
+  businessId: BUSINESS,
+  type: 'PRODUCT',
+  title: 'Aspa de prueba',
+  slug: 'aspa-de-prueba-1',
+  status: 'DRAFT',
+  statusReason: null,
+  description: null,
+  externalRef: 'A-1',
+  brand: null,
+  modelReference: null,
+  categoryId: 'cat1',
+  images: [],
+  lastConfirmedAt: '2026-12-20T15:00:00.000Z',
+  offer: { priceType: 'FROM', priceAmount: 18000, unit: 'UNIT', availability: 'IN_STOCK' },
+};
+const listings = {
+  items: [
+    {
+      id: LISTING,
+      businessId: BUSINESS,
+      type: 'PRODUCT',
+      title: 'Aspa de prueba',
+      status: 'DRAFT',
+      cover: null,
+      priceType: 'FROM',
+      priceAmount: 18000,
+      availability: 'IN_STOCK',
+    },
+  ],
+  nextCursor: LISTING,
+  used: 7,
 };
 const member = (id: string, fullName: string, role: string) => ({
   id,
@@ -137,6 +172,13 @@ beforeAll(async () => {
       [`v1/orgs/${OWNED}/businesses/${BUSINESS}`]: business,
       [`v1/orgs/${WORKED}/businesses`]: { items: [business] },
       [`v1/orgs/${WORKED}/businesses/${BUSINESS}`]: business,
+      ...Object.fromEntries(
+        [OWNED, WORKED].flatMap((org) => [
+          [`v1/orgs/${org}/listings?`, listings],
+          [`v1/orgs/${org}/listings?status=PAUSED`, { ...listings, items: [], nextCursor: null }],
+          [`v1/orgs/${org}/listings/${LISTING}`, listing],
+        ]),
+      ),
       'v1/public/categories': {
         items: [
           {
@@ -323,5 +365,58 @@ describe('negocios', () => {
       expect(response.status, path).toBe(404);
       expect(body).toContain('No encontramos lo que buscas');
     }
+  });
+});
+
+describe('publicaciones', () => {
+  const url = (org: string, path = '') => `/panel/${org}/publicaciones${path}`;
+
+  it('lista con precio, estado, cupo usado y página siguiente', async () => {
+    const { body } = await get(url(OWNED));
+    for (const text of ['Aspa de prueba', 'Desde $ 18.000', 'Borrador', 'Crear publicación']) {
+      expect(body, text).toContain(text);
+    }
+    expect(body.replaceAll('<!-- -->', '')).toContain('Usas 7 de 200');
+    expect(body).toContain(`${url(OWNED)}?desde=${LISTING}`);
+  });
+
+  it('filtra por estado e ignora un filtro inválido', async () => {
+    expect((await get(`${url(OWNED)}?estado=PAUSED`)).body).toContain(
+      'No hay publicaciones con ese filtro',
+    );
+    expect((await get(`${url(OWNED)}?estado=OTRO&negocio=x&desde=x`)).body).toContain(
+      'Aspa de prueba',
+    );
+  });
+
+  it('un empleado edita y sube fotos, pero no publica ni archiva', async () => {
+    const own = await get(url(OWNED, `/${LISTING}`));
+    expect(own.body).toContain('>Publicar<');
+    expect(own.body).toContain('>Archivar<');
+    const { body } = await get(url(WORKED, `/${LISTING}`));
+    expect(body).toContain('Editar publicación');
+    expect(body).toContain('Agregar fotos');
+    expect(body).toContain('un propietario o administrador puede publicarla');
+    expect(body).not.toContain('>Publicar<');
+    expect(body).not.toContain('>Archivar<');
+  });
+
+  it('avisa que el precio y la disponibilidad son generales (CA-09)', async () => {
+    const { body } = await get(url(OWNED, `/${LISTING}`));
+    expect(body).toContain('Información general del negocio');
+  });
+
+  it('el formulario de edición trae los datos y no deja cambiar el tipo', async () => {
+    const { body } = await get(url(OWNED, `/${LISTING}/editar`));
+    expect(body).toContain('value="$ 18.000"');
+    expect(body).toContain('value="A-1"');
+    expect(body).not.toContain('¿Qué vas a publicar?');
+    expect((await get(url(OWNED, '/nueva'))).body).toContain('¿Qué vas a publicar?');
+  });
+
+  it('responde 404 ante una publicación ajena', async () => {
+    const { response, body } = await get(url(OWNED, `/${FOREIGN}`));
+    expect(response.status).toBe(404);
+    expect(body).toContain('No encontramos lo que buscas');
   });
 });

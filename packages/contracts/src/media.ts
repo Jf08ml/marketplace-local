@@ -7,7 +7,7 @@ export const IMAGE_SIZES = ['small', 'medium', 'large'] as const;
 
 /** Cada propósito se habilita con la función que lo usa. El tipo real lo comprueba el worker. */
 export const createUploadSchema = z.object({
-  purpose: z.enum(['BUSINESS_LOGO']),
+  purpose: z.enum(['BUSINESS_LOGO', 'LISTING_IMAGE']),
   filename: z.string().trim().min(1).max(255),
   contentType: z.enum(IMAGE_TYPES),
   sizeBytes: z.int().min(1).max(MAX_IMAGE_BYTES),

@@ -222,7 +222,7 @@ describe('subir y procesar', () => {
     { contentType: 'image/svg+xml' },
     { sizeBytes: 10 * 1024 * 1024 + 1 },
     { sizeBytes: 0 },
-    { purpose: 'LISTING_IMAGE' },
+    { purpose: 'IMPORT_FILE' },
     { filename: '' },
   ])('rechaza %j', async (overrides) => {
     expect((await requestUpload(ana, orgA, overrides)).status).toBe(400);
@@ -286,6 +286,8 @@ describe('aislamiento', () => {
     const id = await uploaded(ana, orgA);
     expect((await api(employee, 'GET', `${orgA}/media/${id}`)).status).toBe(200);
     expect((await requestUpload(employee, orgA)).status).toBe(403);
+    const photo = { purpose: 'LISTING_IMAGE' };
+    expect((await requestUpload(employee, orgA, photo)).status).toBe(201);
     const path = `${orgA}/businesses/${await business(ana, orgA)}/logo`;
     expect((await api(employee, 'PUT', path, { mediaId: id })).status).toBe(403);
     // Tampoco saltándose la API.

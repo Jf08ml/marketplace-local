@@ -108,8 +108,10 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `PUT` · `DELETE .../businesses/:id/service-profile` · `/coverage` | `business.manage` | Servicios y zona de cobertura (S2-04) |
 | `POST .../businesses/:id/archive` | `org.manage` | Archivar (S2-03) |
 | `POST /v1/orgs/:orgId/businesses/:id/verification` | `business.manage` | Enviar a verificación |
-| `POST /v1/orgs/:orgId/listings` · `PATCH .../:id` | `listings.edit` | Crear y editar |
-| `POST /v1/orgs/:orgId/listings/:id/publish` · `/pause` · `/archive` | `listings.publish` | Cambiar estado |
+| `GET /v1/orgs/:orgId/listings` · `/:id` | Miembro | Publicaciones, con filtro por estado y negocio, 24 por página, y cupo usado (S3-01) |
+| `POST /v1/orgs/:orgId/listings` · `PUT .../:id` | `listings.edit` | Crear y editar, con su oferta (S3-01) |
+| `PUT .../listings/:id/images` · `POST .../:id/confirm` | `listings.edit` | Fotos en orden y confirmar que la oferta sigue vigente (S3-01) |
+| `POST /v1/orgs/:orgId/listings/:id/publish` · `/pause` · `/archive` | `listings.publish` | Cambiar estado (S3-01) |
 | `POST /v1/orgs/:orgId/imports` · `/:id/confirm` | `imports.run` | Importar |
 | `POST /v1/orgs/:orgId/requests/:id/quotes` | `quotes.manage` | Cotizar |
 | `POST /v1/orgs/:id/media/uploads` · `/media/:id/complete` · `GET /media/:id` | Miembro con el permiso del propósito | Obtener subida firmada, avisar que terminó y consultar el estado (S2-06). La de consumidores llega con las solicitudes |
@@ -269,7 +271,9 @@ El proveedor aceptado lee dirección y teléfono solo en `ACCEPTED`, `IN_PROGRES
 | `start_service`, `finish_service` | Proveedor aceptado | Estado e historial |
 | `confirm_completion`, `open_dispute` | Cliente | Estado e historial |
 | `create_review`, `reply_review` | Cliente · organización reseñada | Reseña y promedio |
-| `transition_business`, `transition_listing` | Según permiso | Estado, sin `UPDATE` directo de `status` |
+| `transition_business` | Según permiso | Estado, sin `UPDATE` directo de `status` |
+| `transition_listing` | `listings.publish` | Publicar, pausar y archivar; comprueba límite, negocio y alertas |
+| `set_listing_images` | `listings.edit` | Fotos de la publicación y su orden |
 
 Reglas de estas funciones:
 - Pertenecen a `app_owner`, fijan `search_path` y comprueban identidad, permiso y estado **por sí mismas**, porque RLS no las limita.

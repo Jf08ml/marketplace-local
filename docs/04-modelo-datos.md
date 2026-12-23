@@ -301,7 +301,7 @@ Implementadas en S2-02 (migraciones `0007` a `0010`), sin la columna `boundary`,
 
 RLS: organización activa o usuario dueño.
 
-Implementada en S2-06 (migraciones `0018` y `0019`), por ahora solo con `BUSINESS_LOGO`. El panel no escribe en la tabla: usa `create_media`, `enqueue_media` y `set_business_logo`. El worker solo cierra el archivo de su tarea y limpia con `take_expired_media` y `forget_media`.
+Implementada en S2-06 (migraciones `0018` y `0019`), con `BUSINESS_LOGO`; `LISTING_IMAGE` llegó con S3-01 (`0023`). El panel no escribe en la tabla: usa `create_media`, `enqueue_media` y `set_business_logo`. El worker solo cierra el archivo de su tarea y limpia con `take_expired_media` y `forget_media`.
 
 ## 7. Catálogo y publicaciones
 
@@ -391,6 +391,8 @@ Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger i
 | price_amount | numeric(14,2)? | Nulo solo en `QUOTE` |
 | visit_fee_amount | numeric(14,2)? | `>= 0`; nulo = no informado |
 | currency | char(3) | |
+
+Estas cuatro tablas se implementaron en S3-01 (migraciones `0022` y `0023`). Los precios se aceptan solo en pesos enteros. La categoría de un servicio sale de su tipo de servicio, y el tipo de publicación no cambia después de crearla. Se añadirán con la función que las use: `product_id` (P2), `content_fingerprint` y `source_import_row_id` (importación), `attributes` y `alt_text`; mientras tanto, el texto alternativo de las fotos es el título.
 
 **`inventory` e `inventory_movements`** — diseñadas, no creadas en el MVP
 

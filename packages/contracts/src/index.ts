@@ -2,6 +2,7 @@ export * from './access.js';
 export * from './auth.js';
 export * from './businesses.js';
 export * from './invitations.js';
+export * from './listings.js';
 export * from './media.js';
 export * from './organizations.js';
 export * from './position.js';

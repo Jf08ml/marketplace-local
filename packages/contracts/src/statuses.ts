@@ -6,6 +6,15 @@ export const INVITATION_STATUSES = ['PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED']
 export const JOB_STATUSES = ['QUEUED', 'RUNNING', 'SUCCEEDED', 'DEAD', 'CANCELLED'] as const;
 export const CATEGORY_VERTICALS = ['HARDWARE', 'HOME_SERVICES', 'TECH_REPAIR', 'FUTURE'] as const;
 export const LISTING_TYPES = ['PRODUCT', 'SERVICE'] as const;
+export const LISTING_STATUSES = [
+  'DRAFT',
+  'PENDING_REVIEW',
+  'PUBLISHED',
+  'PAUSED',
+  'REJECTED',
+  'SUSPENDED',
+  'ARCHIVED',
+] as const;
 export const BUSINESS_STATUSES = [
   'DRAFT',
   'PENDING_VERIFICATION',
