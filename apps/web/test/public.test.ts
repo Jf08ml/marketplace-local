@@ -1,0 +1,333 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { PublicBusiness, PublicListing, PublicListingCard } from '@marketplace/contracts';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startNext } from './next-server';
+
+const SITE = 'https://ejemplo.test';
+const CURSOR = '01900000-0000-7000-8000-000000000001';
+const NOTICE =
+  'Información general del negocio. Confirma precio y disponibilidad en la sede antes de ir.';
+
+const photo = (name: string) => ({
+  small: `https://fotos.test/${name}-s.webp`,
+  medium: `https://fotos.test/${name}-m.webp`,
+  large: `https://fotos.test/${name}-l.webp`,
+});
+const business: PublicBusiness = {
+  slug: 'negocio-de-prueba',
+  name: 'Negocio de prueba',
+  description: 'Repuestos <b>para</b> ventiladores.',
+  logo: photo('logo'),
+  verified: true,
+  publicPhone: '+576088000000',
+  city: { name: 'Neiva', slug: 'neiva' },
+  categories: [{ name: 'Ferretería', slug: 'ferreteria' }],
+  branches: [
+    {
+      name: 'Sede centro',
+      phone: null,
+      openingHours: { mon: [{ open: '08:00', close: '12:00' }] },
+      location: {
+        visibility: 'PUBLIC',
+        city: 'Neiva',
+        neighborhood: 'Altico',
+        address: 'Calle de prueba 1',
+        addressNotes: null,
+      },
+    },
+    {
+      name: 'Sede sur',
+      phone: null,
+      openingHours: null,
+      location: {
+        visibility: 'APPROXIMATE',
+        city: 'Neiva',
+        neighborhood: 'Canaima',
+        address: null,
+        addressNotes: null,
+      },
+    },
+    { name: 'Sede reservada', phone: null, openingHours: null, location: null },
+  ],
+  privateBase: null,
+  serviceProfile: null,
+  coverage: { type: 'RADIUS', city: 'Neiva', neighborhoods: [] },
+};
+const product: PublicListing = {
+  type: 'PRODUCT',
+  slug: 'aspa-de-prueba',
+  title: 'Aspa de prueba',
+  description: 'Aspa plástica.',
+  category: { name: 'Pintura', slug: 'pintura' },
+  images: [photo('uno'), photo('dos')],
+  lastConfirmedAt: '2026-12-20T15:00:00.000Z',
+  business,
+  brand: 'Samurai',
+  modelReference: null,
+  offer: { priceType: 'FIXED', priceAmount: 18_000, unit: 'UNIT', availability: 'IN_STOCK' },
+};
+const service: PublicListing = {
+  type: 'SERVICE',
+  slug: 'destape-de-prueba',
+  title: 'Destape de prueba',
+  description: null,
+  category: { name: 'Plomería', slug: 'plomeria' },
+  images: [],
+  lastConfirmedAt: '2026-12-20T15:00:00.000Z',
+  business: { ...business, verified: false },
+  serviceType: 'Destape de cañerías',
+  offer: { pricingModel: 'QUOTE', priceAmount: null, visitFeeAmount: 0 },
+};
+const card: PublicListingCard = {
+  slug: product.slug,
+  type: 'PRODUCT',
+  title: product.title,
+  cover: null,
+  priceType: 'FIXED',
+  priceAmount: 18_000,
+  availability: 'IN_STOCK',
+  business: { name: business.name, slug: business.slug, verified: true },
+};
+const category = (id: string, slug: string, name: string, parentId: string | null = null) => ({
+  id,
+  parentId,
+  name,
+  slug,
+  allowedListingTypes: ['PRODUCT'],
+});
+const catalogs: Record<string, unknown> = {
+  cities: {
+    items: [
+      { id: 'c1', name: 'Neiva', slug: 'neiva', department: 'Huila', isActive: true },
+      { id: 'c2', name: 'Pitalito', slug: 'pitalito', department: 'Huila', isActive: false },
+    ],
+  },
+  categories: {
+    items: [
+      category('1', 'ferreteria', 'Ferretería'),
+      category('2', 'pintura', 'Pintura', '1'),
+      category('3', 'vacia', 'Categoría vacía'),
+    ],
+  },
+  pages: {
+    businesses: [business.slug],
+    listings: [product.slug],
+    categories: [{ city: 'neiva', category: 'pintura' }],
+  },
+};
+
+let api: Server;
+let server: Awaited<ReturnType<typeof startNext>>;
+let closed: Awaited<ReturnType<typeof startNext>>;
+let down = false;
+/** Publicaciones y negocios retirados después de la primera visita. */
+let removed: string[] = [];
+let cookies: (string | undefined)[] = [];
+
+const byPath = (path: string, query: URLSearchParams): unknown => {
+  if (path in catalogs) return catalogs[path];
+  if (removed.some((slug) => path.endsWith(slug))) return null;
+  if (path === `businesses/${business.slug}`) return business;
+  if (path === `listings/${product.slug}`) return product;
+  if (path === `listings/${service.slug}`) return service;
+  if (path === 'listings') {
+    if (query.get('category') === 'vacia') return { items: [], nextCursor: null };
+    return { items: [card], nextCursor: query.get('cursor') ? null : CURSOR };
+  }
+  return null;
+};
+
+beforeAll(async () => {
+  api = createServer((request, response) => {
+    const url = new URL(request.url!, 'http://api.test');
+    cookies.push(request.headers.cookie);
+    const body = byPath(url.pathname.replace('/api/v1/public/', ''), url.searchParams);
+    response.writeHead(down ? 503 : body ? 200 : 404, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(down ? {} : body));
+  });
+  await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
+  const env = {
+    API_INTERNAL_URL: `http://127.0.0.1:${(api.address() as AddressInfo).port}`,
+    HIDE_SKETCHES: 'true',
+  };
+  [server, closed] = await Promise.all([
+    startNext({ ...env, SITE_URL: SITE }),
+    startNext({ ...env, SITE_URL: '' }),
+  ]);
+});
+beforeEach(() => {
+  down = false;
+  removed = [];
+  cookies = [];
+});
+afterAll(async () => {
+  await Promise.all([server?.stop(), closed?.stop()]);
+  api?.closeAllConnections();
+  api?.close();
+});
+
+async function get(path: string, { base = server.base, headers = {} } = {}) {
+  const response = await fetch(base + path, { headers, redirect: 'manual' });
+  return { status: response.status, body: await response.text() };
+}
+const robotsOf = (body: string) => /<meta name="robots" content="([^"]*)"/.exec(body)?.[1];
+const canonicalOf = (body: string) => /<link rel="canonical" href="([^"]*)"/.exec(body)?.[1];
+/** Texto visible: sin etiquetas, guiones ni los datos que React incluye para el navegador. */
+const textOf = (body: string) =>
+  body
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<!--.*?-->/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+
+const PAGES = [
+  '/',
+  '/neiva/pintura',
+  `/negocio/${business.slug}`,
+  `/p/${product.slug}`,
+  `/p/${service.slug}`,
+];
+
+describe('páginas indexables', () => {
+  it.each(PAGES)('%s se indexa con su dirección canónica', async (path) => {
+    const { status, body } = await get(path);
+    expect(status).toBe(200);
+    expect(robotsOf(body)).toBe('index, follow');
+    expect(canonicalOf(body)?.replace(/\/$/, '')).toBe((SITE + path).replace(/\/$/, ''));
+    expect(body.match(/<h1/g)).toHaveLength(1);
+  });
+
+  it.each(PAGES)('%s no se indexa sin SITE_URL', async (path) => {
+    const { body } = await get(path, { base: closed.base });
+    expect(robotsOf(body)).toBe('noindex, nofollow');
+    expect(canonicalOf(body)).toBeUndefined();
+  });
+
+  it.each(['/neiva/vacia', `/neiva/pintura?desde=${CURSOR}`, '/ingresar', '/legal/fuentes'])(
+    '%s no se indexa nunca',
+    async (path) => {
+      const { status, body } = await get(path);
+      expect(status).toBe(200);
+      expect(robotsOf(body)).toContain('noindex');
+    },
+  );
+
+  it.each([
+    '/neiva/inventada',
+    '/inventada/pintura',
+    '/pitalito/pintura',
+    '/negocio/inventado',
+    '/p/inventada',
+    '/p/%00',
+    `/negocio/${'a'.repeat(300)}`,
+    '/inventada',
+  ])('%s responde 404 en español', async (path) => {
+    const { status, body } = await get(path);
+    expect(status).toBe(404);
+    expect(textOf(body)).toContain('No encontramos esta página');
+  });
+
+  it('robots.txt y sitemap.xml', async () => {
+    const robots = await get('/robots.txt');
+    expect(robots.body).toContain(`Sitemap: ${SITE}/sitemap.xml`);
+    expect(robots.body).toContain('Disallow: /panel');
+    const { body } = await get('/sitemap.xml');
+    expect([...body.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])).toEqual([
+      `${SITE}/`,
+      `${SITE}/neiva/pintura`,
+      `${SITE}/negocio/${business.slug}`,
+      `${SITE}/p/${product.slug}`,
+    ]);
+    // Antes del lanzamiento.
+    expect((await get('/robots.txt', { base: closed.base })).body).not.toContain('Sitemap');
+    expect((await get('/sitemap.xml', { base: closed.base })).body).not.toContain('<loc>');
+  });
+});
+
+describe('contenido', () => {
+  it('un producto muestra un precio, el aviso y todas las sedes (CA-09)', async () => {
+    const { body } = await get(`/p/${product.slug}`);
+    const text = textOf(body);
+    expect(text).toContain('$ 18.000 por unidad');
+    expect(text.split(NOTICE)).toHaveLength(2);
+    expect(text.match(/Disponible/g)).toHaveLength(1);
+    expect(text).toContain('Sede centro');
+    expect(text).toContain('Canaima, Neiva (ubicación aproximada)');
+    expect(text).toContain('El negocio prefiere no mostrarla.');
+    expect(text).toContain('No certifica calidad ni garantía.');
+    expect(body).toContain('Aspa de prueba, foto 2 de 2');
+  });
+
+  it('un servicio no habla de disponibilidad', async () => {
+    const text = textOf((await get(`/p/${service.slug}`)).body);
+    expect(text).toContain('Según cotización');
+    expect(text).toContain('Gratis');
+    expect(text).not.toContain(NOTICE);
+    expect(text).not.toContain('Datos verificados');
+  });
+
+  it('un negocio escapa el texto y no precisa el radio que cubre', async () => {
+    const { body } = await get(`/negocio/${business.slug}`);
+    expect(body).not.toContain('<b>para</b>');
+    expect(textOf(body)).toContain('Una parte de Neiva. Pregunta si llega a tu barrio.');
+    expect(body).toContain('href="tel:+576088000000"');
+  });
+
+  it('la categoría enlaza a la siguiente página y a sus hijas', async () => {
+    const { body } = await get('/neiva/ferreteria');
+    expect(body).toContain(`href="/neiva/ferreteria?desde=${CURSOR}"`);
+    expect(body).toContain('href="/neiva/pintura"');
+    expect(textOf(body)).toContain(NOTICE);
+  });
+
+  it('la portada enlaza a las categorías principales', async () => {
+    const { body } = await get('/');
+    expect(body).toContain('href="/neiva/ferreteria"');
+    expect(body).not.toContain('href="/neiva/pintura"');
+    expect(body).not.toContain('pitalito');
+    expect(body).toContain('href="/legal/fuentes"');
+  });
+
+  it('las fuentes de datos tienen autor, licencia y cambios', async () => {
+    const { body } = await get('/legal/fuentes');
+    for (const expected of [
+      'DANE',
+      'Alcaldía de Neiva',
+      'by-sa/4.0',
+      'gdxc-w37w',
+      'fip2-3q6w',
+      '8thx-84fi',
+      'Cambios',
+    ]) {
+      expect(body).toContain(expected);
+    }
+  });
+});
+
+describe('frescura y privacidad', () => {
+  it.each([`/p/${product.slug}`, `/negocio/${business.slug}`])(
+    '%s deja de verse en cuanto se retira (CA-01)',
+    async (path) => {
+      expect((await get(path)).status).toBe(200);
+      removed = [product.slug, business.slug];
+      const { status, body } = await get(path);
+      expect(status).toBe(404);
+      expect(body).not.toContain('Calle de prueba 1');
+    },
+  );
+
+  it('nunca envía la cookie del visitante a la API', async () => {
+    for (const path of PAGES) await get(path, { headers: { cookie: 'session=secreta' } });
+    expect(cookies.length).toBeGreaterThan(0);
+    expect(cookies.every((cookie) => cookie === undefined)).toBe(true);
+  });
+
+  it.each([`/p/${product.slug}`, `/negocio/${business.slug}`])(
+    '%s responde 500 si la API falla, no una página indexable',
+    async (path) => {
+      down = true;
+      expect((await get(path)).status).toBe(500);
+    },
+  );
+});

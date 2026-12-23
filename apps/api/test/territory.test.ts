@@ -129,21 +129,39 @@ describe('acceso a los catálogos', () => {
         columns: 'id,business_id,name,phone,whatsapp_phone,opening_hours,is_primary',
       },
       { table_name: 'business_categories', columns: 'business_id,category_id,is_primary' },
+      { table_name: 'business_cities', columns: 'business_id,city_id' },
       {
         table_name: 'business_locations',
         columns:
           'business_id,branch_id,city_id,neighborhood_id,visibility,address,address_notes,position',
       },
-      { table_name: 'businesses', columns: 'id,name,slug,description,whatsapp_phone,public_phone' },
+      {
+        table_name: 'businesses',
+        columns: 'id,name,slug,description,whatsapp_phone,public_phone,logo,is_verified',
+      },
       {
         table_name: 'categories',
         columns: 'id,parent_id,name,slug,allowed_listing_types,sort_order',
       },
       { table_name: 'cities', columns: 'id,name,slug,department,is_active' },
+      { table_name: 'listing_images', columns: 'listing_id,position,variants' },
+      {
+        table_name: 'listings',
+        columns:
+          'id,business_id,category_id,listing_type,slug,title,description,brand,model_reference,last_confirmed_at',
+      },
       { table_name: 'neighborhoods', columns: 'id,city_id,name,slug,zone' },
+      {
+        table_name: 'product_offers',
+        columns: 'listing_id,price_type,price_amount,unit,availability',
+      },
       {
         table_name: 'service_coverage_areas',
         columns: 'business_id,area_type,city_id,neighborhood_id',
+      },
+      {
+        table_name: 'service_offers',
+        columns: 'listing_id,service_type_id,pricing_model,price_amount,visit_fee_amount',
       },
       { table_name: 'service_profile_types', columns: 'business_id,service_type_id' },
       {

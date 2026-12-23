@@ -6,7 +6,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: { default: 'Marketplace Neiva', template: '%s · Marketplace Neiva' },
   description: 'Productos y servicios de negocios de Neiva.',
-  // Hasta el lanzamiento nada se indexa (nombre y contenido provisionales).
+  // Solo se indexan las páginas públicas que lo piden con `publicMetadata`.
   robots: { index: false, follow: false },
 };
 

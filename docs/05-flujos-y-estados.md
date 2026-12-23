@@ -299,7 +299,7 @@ flowchart TD
   I --> J[Lista; mapa solo si se abre]
 ```
 
-- La distancia corresponde a la sede. La disponibilidad es general del negocio y se muestra con el aviso «Confirma en la sede antes de ir».
+- La distancia corresponde a la sede. La disponibilidad es general del negocio y se muestra con el aviso «Confirma precio y disponibilidad en la sede antes de ir».
 - Radio inicial: 5 km, ampliable. Si hay pocos resultados se sugiere ampliar, sin hacerlo en silencio.
 - Una ubicación `APPROXIMATE` usa el centro del barrio e indica «aproximada». Una `HIDDEN` no aparece en el mapa.
 - Una cobertura por barrio se compara con el barrio elegido; con GPS se usa el barrio que contiene el punto si hay límites, o el más cercano.

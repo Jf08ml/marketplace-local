@@ -6,14 +6,7 @@ import { AvailabilityNotice } from '@/features/catalog/availability-notice';
 import { AVAILABILITY_LABELS, TYPE_LABELS, UNIT_LABELS } from './labels';
 import { ConfirmOffer } from './listing-actions';
 import { ListingPhotos } from './listing-photos';
-import { describePrice, formatPesos } from './price';
-
-const date = new Intl.DateTimeFormat('es-CO', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'America/Bogota',
-});
+import { describePrice, describeVisitFee, formatDate } from './price';
 
 /** Fotos, precio e información. Con `canEdit`, también los controles para cambiarlos. */
 export function ListingDetails({
@@ -57,13 +50,11 @@ export function ListingDetails({
               <Fact label="Visita">
                 {listing.offer.visitFeeAmount === null
                   ? 'Sin informar'
-                  : listing.offer.visitFeeAmount === 0
-                    ? 'Gratis'
-                    : formatPesos(listing.offer.visitFeeAmount)}
+                  : describeVisitFee(listing.offer.visitFeeAmount)}
               </Fact>
             </>
           )}
-          <Fact label="Informado el">{date.format(new Date(listing.lastConfirmedAt))}</Fact>
+          <Fact label="Informado el">{formatDate(listing.lastConfirmedAt)}</Fact>
         </dl>
         {listing.type === 'PRODUCT' && <AvailabilityNotice />}
         {canEdit && <ConfirmOffer orgId={orgId} listingId={listing.id} />}

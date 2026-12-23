@@ -9,5 +9,6 @@ Datos de terceros incluidos en el producto. Cada fuente nueva se registra aquí 
 
 - Los datos derivados de esta tabla se comparten con la misma licencia. Están en las migraciones
   `0009_territory_data.sql` y `0010_neiva_neighborhoods.sql` de `apps/api/migrations`.
-- **Pendiente antes de abrir al público:** mostrar estas atribuciones en una página del sitio (S3-03).
+- El sitio muestra estas atribuciones en `/legal/fuentes`
+  (`apps/web/src/app/legal/fuentes/page.tsx`): se actualizan juntas.
 - Las categorías y los tipos de servicio son propios.

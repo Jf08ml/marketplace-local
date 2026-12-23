@@ -11,6 +11,16 @@ export function parsePrice(typed: string): number | null {
 export const formatPesos = (amount: number) =>
   `$ ${String(amount).replace(/\B(?=(\d{3})+$)/g, '.')}`;
 
+export const describeVisitFee = (amount: number) => (amount === 0 ? 'Gratis' : formatPesos(amount));
+
+const date = new Intl.DateTimeFormat('es-CO', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'America/Bogota',
+});
+export const formatDate = (instant: string) => date.format(new Date(instant));
+
 export function describePrice({
   priceType,
   priceAmount,

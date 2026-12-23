@@ -48,6 +48,12 @@ pnpm test:web           # web compilada: ocultación de bocetos y avisos; requie
 - Para crear un administrador de plataforma hace falta un procedimiento de mantenimiento; aún
   no existe, por ahora se hace a mano con la credencial de migración.
 
+## Páginas públicas
+
+- `/`, `/[ciudad]/[categoria]`, `/negocio/[slug]` y `/p/[slug]` leen solo las vistas `pub`, sin sesión.
+- Los buscadores no indexan nada hasta definir `SITE_URL` (variable de la web, sin recompilar).
+  Con ella aparecen la URL canónica, `/robots.txt` con el mapa del sitio y `/sitemap.xml`.
+
 ## Base visual y bocetos
 
 - Colores y tipografía en [`globals.css`](apps/web/src/app/globals.css); componentes en

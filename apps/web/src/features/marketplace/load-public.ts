@@ -1,0 +1,45 @@
+import 'server-only';
+import { cache } from 'react';
+import type {
+  Category,
+  City,
+  PublicBusiness,
+  PublicListing,
+  PublicListingList,
+} from '@marketplace/contracts';
+import { publicGet } from '@/lib/public-api';
+
+const CATALOG_SECONDS = 300;
+
+/** Lo que no puede ser un identificador es un 404, sin preguntar a la API. */
+const isSlug = (value: string) => /^[a-z0-9-]{1,200}$/.test(value);
+
+// `cache` evita repetir la lectura entre los metadatos y la página, dentro de una misma visita.
+export const loadListing = cache(async (slug: string) =>
+  isSlug(slug) ? publicGet<PublicListing>(`listings/${slug}`) : null,
+);
+export const loadBusiness = cache(async (slug: string) =>
+  isSlug(slug) ? publicGet<PublicBusiness>(`businesses/${slug}`) : null,
+);
+
+export async function loadListings(filters: Record<string, string>): Promise<PublicListingList> {
+  const list = Object.values(filters).every(isSlug)
+    ? await publicGet<PublicListingList>(`listings?${new URLSearchParams(filters)}`)
+    : null;
+  return list ?? { items: [], nextCursor: null };
+}
+
+/** Ciudades donde opera el marketplace. */
+export const loadCities = cache(async () => {
+  const cities = await publicGet<{ items: City[] }>('cities', CATALOG_SECONDS);
+  return (cities?.items ?? []).filter((city) => city.isActive);
+});
+export const loadCategories = cache(async () => {
+  const categories = await publicGet<{ items: Category[] }>('categories', CATALOG_SECONDS);
+  return categories?.items ?? [];
+});
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** Posición en una lista, de `?desde=`. Un valor inventado se ignora. */
+export const readCursor = (value: string | string[] | undefined) =>
+  typeof value === 'string' && UUID.test(value) ? value : null;

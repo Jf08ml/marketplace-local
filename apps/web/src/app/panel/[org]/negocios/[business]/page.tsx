@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Badge } from '@/components/ui/card';
 import { ServiceUnavailable } from '@/features/account/service-unavailable';
 import { ArchiveBusiness } from '@/features/businesses/archive-business';
@@ -42,6 +43,14 @@ export default async function BusinessPage({
         <Badge tone={business.status === 'ACTIVE' ? 'brand' : 'neutral'}>
           {STATUS_LABELS[business.status]}
         </Badge>
+        {business.status === 'ACTIVE' && (
+          <Link
+            href={`/negocio/${business.slug}`}
+            className="py-1 text-sm text-brand-700 underline"
+          >
+            Ver página pública
+          </Link>
+        )}
         {business.status === 'DRAFT' && (
           <p className="text-sm text-muted">Todavía no lo ve nadie fuera de tu organización.</p>
         )}

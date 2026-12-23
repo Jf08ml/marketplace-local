@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { BusinessSummary, Listing } from '@marketplace/contracts';
+import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/card';
 import { ServiceUnavailable } from '@/features/account/service-unavailable';
@@ -60,6 +61,11 @@ export default async function ListingPage({
       <div className="flex flex-wrap items-center gap-3">
         <Badge tone={statusTone(listing.status)}>{STATUS_LABELS[listing.status]}</Badge>
         <p className="text-sm text-muted">{statusHint(listing.status, business)}</p>
+        {listing.status === 'PUBLISHED' && business?.status === 'ACTIVE' && (
+          <Link href={`/p/${listing.slug}`} className="py-1 text-sm text-brand-700 underline">
+            Ver página pública
+          </Link>
+        )}
       </div>
       {listing.statusReason && (
         <Alert tone="warning" title="Motivo de la revisión">

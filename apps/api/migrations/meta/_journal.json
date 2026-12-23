@@ -183,6 +183,13 @@
       "when": 1798044499315,
       "tag": "0025_platform_access",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798056341258,
+      "tag": "0026_public_listings",
+      "breakpoints": true
     }
   ]
 }

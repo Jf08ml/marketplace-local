@@ -64,7 +64,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 
 | Área | Ruta | Render | Indexable |
 |---|---|---|:-:|
-| Marketplace | `/`, `/buscar`, `/[ciudad]/[categoria]`, `/negocio/[slug]`, `/p/[slug]` | Servidor, con caché | Sí, excepto `/buscar` |
+| Marketplace | `/`, `/buscar`, `/[ciudad]/[categoria]`, `/negocio/[slug]`, `/p/[slug]` | Servidor; caché solo en catálogos | Sí, excepto `/buscar` |
 | Cuenta y solicitudes | `/cuenta/*` | Servidor + cliente | No |
 | Panel comercial | `/panel/[org]/*` | Servidor + cliente | No |
 | Plataforma | `/admin/*` | Servidor + cliente | No |
@@ -75,6 +75,8 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 - El mapa se carga cuando el usuario lo abre, para ahorrar datos y costos.
 - La PWA guarda recursos estáticos y una página sin conexión. Nunca guarda respuestas del panel.
 - Las páginas de categoría sin publicaciones no se indexan, para no crear páginas vacías.
+- **Caché de lo público (S3-03):** ciudades, categorías y mapa del sitio, 5 minutos. Publicaciones y negocios se leen en cada visita: la caché de Next entrega una vez la copia vencida, sin importar su antigüedad, y así una publicación pausada o suspendida seguiría viéndose (CA-01). Si el tráfico lo pide, se revisa con invalidación al cambiar el estado.
+- **Indexación:** depende de `SITE_URL`, la dirección pública definitiva. Sin ella (desarrollo y staging) ninguna página se indexa, no hay URL canónica y el mapa del sitio sale vacío.
 
 ## 5. Backend
 
@@ -89,6 +91,8 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 |---|---|---|
 | `GET /v1/public/search` | Público | Búsqueda con filtros y cursor |
 | `GET /v1/public/businesses/:slug` · `/listings/:slug` | Público | Páginas públicas |
+| `GET /v1/public/listings?business=` o `?city=&category=` | Público | Publicaciones de un negocio, o de una categoría en una ciudad, de a 24 |
+| `GET /v1/public/pages` | Público | Páginas con contenido, para el mapa del sitio |
 | `GET /v1/public/cities` · `/cities/:slug/neighborhoods` · `/categories` · `/service-types` | Público | Catálogos para formularios y filtros (S2-02, S2-04) |
 | `POST /v1/public/events` | Público limitado | Vistas y contactos |
 | `POST /v1/service-requests` | Usuario | Crear solicitud |
@@ -193,18 +197,18 @@ flowchart LR
 
 ```sql
 CREATE VIEW pub.listings AS
-SELECT l.id, l.slug, l.title, l.description, l.listing_type, l.business_id, l.category_id
-FROM listings l
-JOIN businesses b ON b.id = l.business_id
-JOIN organizations o ON o.id = b.organization_id
-JOIN categories c ON c.id = l.category_id
-WHERE l.status = 'PUBLISHED' AND b.status = 'ACTIVE'
-  AND o.status = 'ACTIVE' AND c.is_active;
+SELECT l.id, l.business_id, l.category_id, l.listing_type, l.slug, l.title, l.description,
+  l.brand, l.model_reference, l.last_confirmed_at
+FROM public.listings l
+JOIN pub.businesses b ON b.id = l.business_id   -- negocio y organización activos
+JOIN pub.categories c ON c.id = l.category_id   -- categoría y su madre activas
+WHERE l.status = 'PUBLISHED';
 
 GRANT SELECT ON pub.listings TO app_public;
 ```
 
 - Las vistas pertenecen a `app_owner` y se ejecutan con sus permisos. Son una frontera de seguridad: cada cambio exige revisión y una prueba de columnas expuestas.
+- `pub.business_cities` dice en qué ciudades está o atiende un negocio, también si su ubicación es `HIDDEN`: solo la ciudad, para que aparezca en sus páginas. Barrio, dirección y punto siguen ocultos (CA-08).
 - **No usarán `security_barrier`:** impediría aprovechar índices de texto y geográficos. Es aceptable porque `app_public` solo ejecuta consultas parametrizadas y no puede crear funciones.
 
 ### 7.3 Acceso privado

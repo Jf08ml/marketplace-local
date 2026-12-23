@@ -36,6 +36,9 @@ export function SiteFooter() {
         <Link href="/legal/privacidad" className="underline">
           Tratamiento de datos
         </Link>
+        <Link href="/legal/fuentes" className="underline">
+          Fuentes de los datos
+        </Link>
       </div>
     </footer>
   );

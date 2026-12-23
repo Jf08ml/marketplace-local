@@ -66,7 +66,7 @@ marketplace-local/
 │       ├── public/
 │       ├── src/
 │       │   ├── app/
-│       │   │   ├── (marketplace)/
+│       │   │   ├── (marketplace)/      # Portada, categorías, negocios y publicaciones
 │       │   │   ├── cuenta/
 │       │   │   ├── panel/[org]/
 │       │   │   ├── admin/

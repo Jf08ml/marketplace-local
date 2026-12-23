@@ -167,6 +167,7 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 **Avance:**
 - **S3-01, terminada en local el 23 de diciembre de 2026:** publicaciones de productos y servicios con precio, disponibilidad, hasta 8 fotos, estados y límite, en la API y el panel. Todavía no hay página pública (S3-03) ni búsqueda (S3-04), y ningún negocio puede activarse hasta S3-02, así que lo publicado queda en revisión. Falta definir las palabras prohibidas y el precio atípico.
 - **S3-02, terminada en local el 23 de diciembre de 2026:** administración en `/admin` con bandeja de verificación, publicaciones retenidas y organizaciones; incorporación asistida hasta que el propietario acepta (CA-07 y CA-10); envío a verificación y edición de datos legales en el panel. Quedan para después: reportes y suspensión (S4-06), consulta de auditoría (S4-13) y fechas del programa Fundadores. El registro de comprobaciones sigue la recomendación de D-07, pendiente del abogado.
+- **S3-03, terminada en local el 23 de diciembre de 2026:** páginas de publicación, negocio y categoría, portada con categorías, fuentes de los datos, `robots.txt` y mapa del sitio, con pruebas de visibilidad (CA-01, CA-08 y CA-09). Nada se indexa hasta definir `SITE_URL` en el lanzamiento (D-10). WhatsApp llega con S4-02, reportar con S4-06 y pedir cotización en el Sprint 5. Falta medir RNF-02 en un celular real sobre 4G.
 
 **Entregables:** recorrido registro → verificación → publicación → búsqueda.
 **Terminado cuando:** se cumplen CA-01, CA-05, CA-07, CA-08 y CA-09.
