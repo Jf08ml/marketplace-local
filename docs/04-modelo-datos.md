@@ -595,7 +595,7 @@ Las filas originales se borran a los 90 días.
 
 | Tabla | Campos | Uso |
 |---|---|---|
-| `job_failures` | job_id FK, attempt smallint, error_code text, error_message text | Un registro por fallo |
+| `job_failures` | job_id FK, attempt smallint, error_code text, error_message text? | Un registro por fallo; `UNIQUE (job_id, attempt)`. Implementada en S2-05 (migraciones `0016` y `0017`) |
 | `notification_deliveries` | user_id FK?, channel (`EMAIL`), template text, status (`QUEUED`, `SENT`, `FAILED`), provider_message_id text?, idempotency_key `UNIQUE`, sent_at? | Trazabilidad de correos |
 | `idempotency_records` | user_id FK, key text, route text, request_hash text, response_status, response_body jsonb, expires_at | `UNIQUE (user_id, key, route)` |
 
@@ -662,7 +662,7 @@ Al público, las reseñas llegan por una vista con las publicadas y sin identida
 |---|---|---|---|---|
 | `import_jobs`, `import_job_rows`, `import_errors` | ❌ | Lee org.; crear, confirmar y cancelar ƒ | Tarea | Lee; carga asistida ƒ |
 | `listing_search_documents` | Vista filtrada | ❌ | Tarea | ❌ |
-| `jobs`, `job_failures` | ❌ | Encola ƒ | Estado, intentos y bloqueo | Lee |
+| `jobs`, `job_failures` | ❌ | Encola ƒ | Toma, termina y falla ƒ; sin lectura | Lee |
 | `notification_deliveries` | ❌ | ❌ | ƒ para el aviso de la tarea | Lee |
 | `idempotency_records` | ❌ | Las propias | Limpieza ƒ | ❌ |
 | Eventos de búsqueda, vista y contacto | Registra ƒ | ❌ | Resumen y limpieza ƒ | Lee |

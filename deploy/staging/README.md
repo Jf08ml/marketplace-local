@@ -134,6 +134,12 @@ El flujo usa la API (`x-api-key`), no el _Webhook URL_ del servicio.
 - Las pruebas de aislamiento (`pnpm test:integration`) siguen pasando en la integración continua.
 - En el VPS, `docker stats` muestra la base y la API muy por debajo de sus 256 MB.
 
+## Tareas en segundo plano
+
+El worker corre dentro de la API (`WORKER_IN_API` en `compose.yaml`) para no ocupar memoria con otro
+contenedor. Al arrancar, el registro de la API muestra «Worker iniciado». Una tarea que agota sus
+reintentos aparece como «Tarea sin más reintentos».
+
 ## Límites de memoria
 
 El VPS tiene 1,9 GB y lo comparte otro proyecto. PostgreSQL y la API tienen 256 MB cada uno como

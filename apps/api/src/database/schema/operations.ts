@@ -8,6 +8,7 @@ import {
   pgTable,
   smallint,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -44,6 +45,22 @@ export const jobs = pgTable(
     check('jobs_subject_check', sql`(${t.subjectType} is null) = (${t.subjectId} is null)`),
     check('jobs_attempts_check', sql`${t.attempts} >= 0 and ${t.maxAttempts} > 0`),
   ],
+);
+
+/** Un registro por intento fallido, sin datos personales. */
+export const jobFailures = pgTable(
+  'job_failures',
+  {
+    id: id(),
+    jobId: uuid()
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    attempt: smallint().notNull(),
+    errorCode: text().notNull(),
+    errorMessage: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('job_failures_job_attempt_unique').on(t.jobId, t.attempt)],
 );
 
 export const auditLogs = pgTable(

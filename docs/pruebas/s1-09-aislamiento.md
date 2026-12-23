@@ -69,7 +69,12 @@ Comprobaciones hechas a mano para este informe. **No forman parte de la suite au
 
 ## Hallazgos
 
-### H-1 · El worker puede reactivar cualquier tarea · corregir en S2-05
+### H-1 · El worker puede reactivar cualquier tarea · corregido en S2-05
+
+> **Corregido el 22 de diciembre de 2026** (migración `0017`). `app_worker` ya no lee ni modifica
+> `jobs`; cambia el estado solo mediante funciones. Las pruebas de `apps/api/test/jobs.test.ts`
+> comprueban que una tarea `SUCCEEDED`, `DEAD` o `CANCELLED` no se reactiva. Lo que sigue describe
+> el hallazgo original.
 
 `app_worker` lee toda la cola y puede cambiar `jobs.status`. Quien controle esa credencial puede
 poner en `RUNNING` una tarea de cualquier organización, incluso terminada, y usar su alcance. El
@@ -97,7 +102,7 @@ conexión de `app_user` y conoce los identificadores de otra persona y su organi
 |---|---|
 | CA-05 completo: responder 404 desde la API ante un identificador ajeno. Aún no hay rutas por organización | S2-01 y S2-03 |
 | Tablas reales de negocios, sucursales, cobertura e imágenes, con claves compuestas | S2-08 |
-| Rechazo de tareas terminadas reactivadas (H-1) | S2-05 |
+| Rechazo de tareas terminadas reactivadas (H-1) | **Hecho en S2-05** |
 | Columnas expuestas en las vistas públicas: el esquema `pub` está vacío | S3-03 y S3-06 |
 | Funciones de plataforma con motivo y auditoría | S3-02 |
 | Solicitudes, cotizaciones y archivos privados | Sprint 5 |

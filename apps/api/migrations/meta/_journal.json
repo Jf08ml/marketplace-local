@@ -113,6 +113,20 @@
       "when": 1797995840261,
       "tag": "0015_service_types_data",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797996679153,
+      "tag": "0016_job_failures",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797996681125,
+      "tag": "0017_job_queue",
+      "breakpoints": true
     }
   ]
 }

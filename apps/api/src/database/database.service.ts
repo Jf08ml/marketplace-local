@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { ENV, type Env } from '../config/env.js';
+import { ENV, type Env, type WorkerEnv } from '../config/env.js';
 import * as schema from './schema/index.js';
 
 type Database = NodePgDatabase<typeof schema>;
@@ -26,9 +26,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
   private readonly logger = new Logger(DatabaseService.name);
-  private readonly pools: Record<Access, pg.Pool>;
+  /** El worker aparte solo tiene la suya. */
+  private readonly pools: Partial<Record<Access, pg.Pool>>;
 
-  constructor(@Inject(ENV) env: Env) {
+  constructor(@Inject(ENV) env: Env | WorkerEnv) {
     const pool = (access: Access, connectionString: string) => {
       const created = new pg.Pool({
         connectionString,
@@ -43,11 +44,13 @@ export class DatabaseService implements OnApplicationShutdown {
       return created;
     };
     this.pools = {
-      public: pool('public', env.DATABASE_URL_PUBLIC),
-      user: pool('user', env.DATABASE_URL_USER),
-      platform: pool('platform', env.DATABASE_URL_PLATFORM),
       worker: pool('worker', env.DATABASE_URL_WORKER),
-      auth: pool('auth', env.DATABASE_URL_AUTH),
+      ...('DATABASE_URL_USER' in env && {
+        public: pool('public', env.DATABASE_URL_PUBLIC),
+        user: pool('user', env.DATABASE_URL_USER),
+        platform: pool('platform', env.DATABASE_URL_PLATFORM),
+        auth: pool('auth', env.DATABASE_URL_AUTH),
+      }),
     };
   }
 
@@ -75,6 +78,11 @@ export class DatabaseService implements OnApplicationShutdown {
     return this.run('worker', { jobId: requireId(jobId) }, work);
   }
 
+  /** Tomar y cerrar tareas. Solo lo usa el módulo de tareas; no da acceso a ningún dato. */
+  asQueue<T>(work: Work<T>): Promise<T> {
+    return this.run('worker', {}, work);
+  }
+
   /** Credenciales y sesiones. Solo lo usa el módulo de autenticación. */
   asAuth<T>(work: Work<T>): Promise<T> {
     return this.run('auth', {}, work);
@@ -89,7 +97,9 @@ export class DatabaseService implements OnApplicationShutdown {
   }
 
   private run<T>(access: Access, context: Context, work: Work<T>): Promise<T> {
-    return drizzle(this.pools[access], { schema, casing: 'snake_case' }).transaction(async (tx) => {
+    const pool = this.pools[access];
+    if (!pool) throw new Error(`Este proceso no tiene la conexión ${access}.`);
+    return drizzle(pool, { schema, casing: 'snake_case' }).transaction(async (tx) => {
       // Se fijan los tres valores siempre: un dato ausente queda vacío, nunca heredado.
       await tx.execute(sql`select
         set_config('app.user_id', ${context.userId ?? ''}, true),

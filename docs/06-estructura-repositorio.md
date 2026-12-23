@@ -1,6 +1,6 @@
 # 06. Estructura del repositorio
 
-**Estado:** aprobado por el fundador el 21 de diciembre de 2026. La base del monorepo se creó en el Sprint 1; las carpetas de módulos aparecen a medida que se implementan. El árbol muestra el destino: al cierre del Sprint 1 aún no existen `worker.ts`, `seeds/`, `e2e/`, `docs/adr/` ni `docs/operacion/`, y de los módulos solo están `auth`, `mail`, `health` y, desde el Sprint 2, `organizations`, `territory` y `catalog`. Los datos iniciales van en migraciones, no en `seeds/`.
+**Estado:** aprobado por el fundador el 21 de diciembre de 2026. La base del monorepo se creó en el Sprint 1; las carpetas de módulos aparecen a medida que se implementan. El árbol muestra el destino: al cierre del Sprint 1 aún no existen `seeds/`, `e2e/`, `docs/adr/` ni `docs/operacion/`, y de los módulos solo están `auth`, `mail`, `health` y, desde el Sprint 2, `organizations`, `territory` y `catalog`. Los datos iniciales van en migraciones, no en `seeds/`.
 
 ## 1. ¿Conviene un monorepo?
 

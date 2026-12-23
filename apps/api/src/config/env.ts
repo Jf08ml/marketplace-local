@@ -27,6 +27,11 @@ const schema = z.object({
    */
   PROXY_SHARED_SECRET: z.string().min(32).optional(),
   /**
+   * Procesa las tareas dentro de la API: desarrollo y staging. En producción el worker es un
+   * proceso aparte (`dist/worker.js`).
+   */
+  WORKER_IN_API: z.stringbool().optional(),
+  /**
    * Solo staging: correos completos o dominios (@ejemplo.com) separados por comas.
    * Si está definida, no se envía correo a nadie más (documento 03, §17).
    */
@@ -41,11 +46,27 @@ const schema = z.object({
     ),
 });
 
-export type Env = z.infer<typeof schema>;
+/** El worker aparte no recibe las demás credenciales. */
+const workerSchema = schema.pick({ NODE_ENV: true, LOG_LEVEL: true, DATABASE_URL_WORKER: true });
+
+export type Env = z.infer<typeof schema> & { WORKER_IN_API: boolean };
+export type WorkerEnv = z.infer<typeof workerSchema>;
 export const ENV = Symbol('ENV');
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = schema.safeParse(source);
+  const env = parse(schema, source);
+  if (env.NODE_ENV === 'production' && !env.WEB_ORIGIN.startsWith('https://')) {
+    throw new Error('WEB_ORIGIN debe usar https en producción.');
+  }
+  return { ...env, WORKER_IN_API: env.WORKER_IN_API ?? env.NODE_ENV === 'development' };
+}
+
+export function loadWorkerEnv(source: NodeJS.ProcessEnv = process.env): WorkerEnv {
+  return parse(workerSchema, source);
+}
+
+function parse<T extends { NODE_ENV: string }>(target: z.ZodType<T>, source: NodeJS.ProcessEnv): T {
+  const result = target.safeParse(source);
   if (!result.success) {
     // Solo nombres y motivos: nunca los valores recibidos.
     const issues = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
@@ -56,9 +77,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     (source.DATABASE_URL_OWNER || source.DATABASE_URL_ADMIN)
   ) {
     throw new Error('Las credenciales de migración no deben estar disponibles en ejecución.');
-  }
-  if (result.data.NODE_ENV === 'production' && !result.data.WEB_ORIGIN.startsWith('https://')) {
-    throw new Error('WEB_ORIGIN debe usar https en producción.');
   }
   return result.data;
 }

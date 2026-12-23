@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadEnv } from './env.js';
+import { loadEnv, loadWorkerEnv } from './env.js';
 
 const url = 'postgresql://rol:secreto@127.0.0.1:5432/base';
 const valid = {
@@ -40,6 +40,24 @@ describe('loadEnv', () => {
         WEB_ORIGIN: 'https://x.test',
         DATABASE_URL_OWNER: url,
       }),
+    ).toThrow(/migración/);
+  });
+});
+
+describe('worker', () => {
+  it('va dentro de la API en desarrollo, y en los demás ambientes solo si se pide', () => {
+    const production = { ...valid, NODE_ENV: 'production', WEB_ORIGIN: 'https://x.test' };
+    expect(loadEnv(valid).WORKER_IN_API).toBe(true);
+    expect(loadEnv({ ...valid, WORKER_IN_API: 'false' }).WORKER_IN_API).toBe(false);
+    expect(loadEnv(production).WORKER_IN_API).toBe(false);
+    expect(loadEnv({ ...production, WORKER_IN_API: 'true' }).WORKER_IN_API).toBe(true);
+  });
+
+  it('como proceso aparte solo necesita su credencial, y nunca las de migración', () => {
+    const env = loadWorkerEnv({ DATABASE_URL_WORKER: url, NODE_ENV: 'production' });
+    expect(env).toEqual({ NODE_ENV: 'production', LOG_LEVEL: 'info', DATABASE_URL_WORKER: url });
+    expect(() =>
+      loadWorkerEnv({ ...env, NODE_ENV: 'production', DATABASE_URL_OWNER: url }),
     ).toThrow(/migración/);
   });
 });

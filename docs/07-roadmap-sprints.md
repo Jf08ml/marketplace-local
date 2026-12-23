@@ -121,6 +121,7 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 - **S2-07, terminada el 22 de diciembre de 2026:** entrada al panel, alta de organización, cambio entre organizaciones, equipo y consulta de datos legales, con menú según permisos. Los negocios se añadieron al menú con S2-03; las invitaciones llegan con S2-12. Limitaciones conocidas: los datos legales no se editan y un empleado no puede retirarse por su cuenta, porque la API exige `members.manage`.
 - **S2-03, terminada el 22 de diciembre de 2026:** tablas, permisos, vistas públicas y API de negocios, sucursales, horarios y ubicaciones, con pruebas de privacidad (CA-08) y aislamiento; y las pantallas del panel, con el mapa y la opción «No atiendo en un local». Limitaciones conocidas: un negocio archivado no se reactiva, la zona de cobertura llegó con S2-04 y el envío a verificación con S3-02.
 - **S2-04, terminada el 22 de diciembre de 2026:** tipos de servicio provisionales, perfil de servicios y zona de cobertura por ciudad, barrios o radio, con sus pantallas, pruebas de privacidad y aislamiento. Un técnico registra su cobertura sin publicar su dirección. Limitaciones conocidas: el centro de un radio lo ve todo el equipo del negocio, y recibir solicitudes llega con S5-01.
+- **S2-05, terminada el 22 de diciembre de 2026:** cola de tareas con reintentos, recuperación de tareas abandonadas y registro de fallos, y corrección de H-1. El worker va dentro de la API en staging y puede ejecutarse aparte. Aún no procesa ningún tipo de tarea: el primero llega con las imágenes (S2-06).
 
 #### Preparación del Sprint 2
 
@@ -140,7 +141,7 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 - S2-04: `service_types` se crea con el perfil de servicios. **Hecho.**
 - S3-02: decidir qué cambios obligan a verificar de nuevo un negocio `ACTIVE`; hoy se puede editar sin revisión.
 - S3-03: página con la atribución de las [fuentes de datos](fuentes-de-datos.md).
-- S2-05: impedir que el worker reactive tareas terminadas ([H-1](pruebas/s1-09-aislamiento.md#hallazgos)), con su prueba. No tiene horas propias; si no cabe en las 7 previstas, usa la reserva.
+- S2-05: impedir que el worker reactive tareas terminadas ([H-1](pruebas/s1-09-aislamiento.md#hallazgos)), con su prueba. **Hecho.**
 
 ### Sprint 3 · Semanas 5–6 · Publicar y buscar
 

@@ -74,7 +74,7 @@ El worker solo accede al alcance de la tarea en curso. La plataforma consulta da
 | RS-07 | Robo de cuenta de plataforma | B | A | Segundo factor, sesiones cortas y auditoría |
 | RS-08 | Copia masiva de teléfonos o listados | A | M | Límites y teléfono entregado al tocar contacto |
 | RS-09 | Clics o vistas falsos | M | M | Límite, descarte de repeticiones y métricas orientativas |
-| RS-10 | Worker comprometido por un archivo malicioso | B | A | Credencial propia, alcance por tarea y sin datos privados o legales. **Por corregir en S2-05:** hoy podría reactivar tareas de otras organizaciones ([H-1](pruebas/s1-09-aislamiento.md#hallazgos)) |
+| RS-10 | Worker comprometido por un archivo malicioso | B | A | Credencial propia, alcance por tarea y sin datos privados o legales. Desde S2-05 no puede reactivar tareas terminadas ni leer la cola. En staging comparte proceso con la API, así que ahí la credencial no está separada; en producción sí |
 | RS-12 | Inyección SQL en la conexión del panel: RLS confía en el usuario que envía la API | B | A | Consultas parametrizadas, `DatabaseService` como única entrada y sin `sql.raw` con datos recibidos |
 | RS-11 | Un enlace temporal de foto se comparte | M | M | Vigencia de 5 minutos |
 

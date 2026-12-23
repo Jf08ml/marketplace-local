@@ -289,10 +289,10 @@ El worker procesa archivos no confiables, así que se diseña suponiendo que pod
 | Vencimientos, resumen diario y retención | Funciones globales específicas, por lotes; sin lectura directa entre organizaciones |
 
 - **Sin acceso** a autenticación, datos legales, datos privados de solicitudes ni auditoría.
-- En `jobs` puede leer y cambiar solo estado, intentos y bloqueo. No puede cambiar organización ni sujeto.
-- Las tareas se crean con funciones específicas, como `enqueue_import` o `enqueue_media`, que comprueban que el recurso pertenece a quien la solicita.
-- **Riesgo abierto (H-1 del [informe](pruebas/s1-09-aislamiento.md), por corregir en S2-05):** con el permiso actual para cambiar `status`, un worker comprometido podría poner en `RUNNING` cualquier tarea, incluso terminada, y usar su alcance. Propuesta: cambiar el estado solo mediante funciones con transiciones válidas.
-- **Riesgo residual tras corregirlo:** podría usar el alcance de tareas en cola o en ejecución. Se limita con concurrencia baja y una credencial exclusiva.
+- **No lee ni modifica `jobs`** (S2-05). Toma, termina o falla una tarea solo con `claim_job`, `complete_job` y `fail_job`, que exigen ser el worker y el intento vigentes. Una tarea terminada no vuelve a `RUNNING`.
+- Las tareas se crean con funciones específicas, que usan la función interna `enqueue_job`, como `enqueue_import` o `enqueue_media`, que comprueban que el recurso pertenece a quien la solicita.
+- **H-1 corregido en S2-05** ([informe](pruebas/s1-09-aislamiento.md)): un worker comprometido ya no puede reactivar tareas terminadas ni ver la cola.
+- **Riesgo residual:** podría tomar y usar el alcance de tareas en cola o en ejecución. Se limita con concurrencia baja y una credencial exclusiva.
 
 Los correos con enlaces de acceso (verificación, recuperación e invitación) los envía directamente la API. Así el token original nunca se guarda en `jobs`.
 
@@ -415,9 +415,12 @@ La tarea se inserta en la **misma transacción** que el cambio de negocio. El wo
 
 - Entrega «al menos una vez»: cada proceso debe ser idempotente mediante `idempotency_key` o claves naturales.
 - Reintentos a 1, 5, 30 y 120 minutos; luego estado `DEAD` y aviso.
-- Una tarea `RUNNING` sin señal durante 10 minutos vuelve a la cola.
-- Cada fallo se guarda en `job_failures`, sin datos personales.
-- Tareas periódicas: vencimientos, resumen diario, limpieza y retención.
+- Una tarea `RUNNING` sin señal durante 10 minutos vuelve a la cola y cuenta como intento fallido. La señal es el momento en que se tomó: cada tarea tiene un máximo de 5 minutos. Si alguna necesita más, habrá que añadir una señal periódica.
+- Cada fallo se guarda en `job_failures`, sin datos personales: de un error imprevisto solo se guarda el código.
+- Un error permanente, como un archivo dañado, pasa a `DEAD` sin reintentos.
+- Tareas periódicas: vencimientos, resumen diario, limpieza y retención. Se añaden con la primera que haga falta.
+- **Implementado en S2-05:** se procesa una tarea a la vez. El aviso de una tarea `DEAD` es por ahora un registro de error («Tarea sin más reintentos»); la alerta se conecta con el monitoreo (§14).
+- **Dónde corre:** dentro de la API en desarrollo y staging (`WORKER_IN_API`); en producción, como proceso aparte (`dist/worker.js`) que solo recibe `DATABASE_URL_WORKER`. Mientras vaya dentro de la API, un fallo grave en una tarea también la afecta.
 
 ## 13. Analítica
 

@@ -5,8 +5,11 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { ENV, type Env } from './config/env.js';
 import { configureApp } from './configure-app.js';
+import { JobRunner } from './modules/jobs/index.js';
 
 const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
 app.useLogger(app.get(Logger));
 configureApp(app);
-await app.listen(app.get<Env>(ENV).API_PORT);
+const env = app.get<Env>(ENV);
+await app.listen(env.API_PORT);
+if (env.WORKER_IN_API) app.get(JobRunner).start();

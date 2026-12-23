@@ -75,6 +75,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       # Obligatoria en staging: solo se envía correo a esta lista (documento 03, §17).
       MAIL_ALLOWED_RECIPIENTS: ${MAIL_ALLOWED_RECIPIENTS:?}
+      # Un solo proceso ahorra memoria en este servidor; en producción el worker va aparte.
+      WORKER_IN_API: 'true'
       # Traefik de Dokploy es el único proxy delante de la API.
       TRUST_PROXY_HOPS: '1'
       PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:?}

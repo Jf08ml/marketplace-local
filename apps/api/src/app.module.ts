@@ -10,6 +10,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { BusinessesModule } from './modules/businesses/businesses.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { JobsModule } from './modules/jobs/index.js';
 import { MailModule } from './modules/mail/mailer.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { TerritoryModule } from './modules/territory/territory.module.js';
@@ -42,6 +43,7 @@ import { TerritoryModule } from './modules/territory/territory.module.js';
     }),
     DatabaseModule,
     MailModule,
+    JobsModule,
     HealthModule,
     AuthModule,
     OrganizationsModule,
