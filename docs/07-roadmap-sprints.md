@@ -118,6 +118,7 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 
 - **S2-01, terminada el 22 de diciembre de 2026:** alta con datos legales, organizaciones propias, equipo, cambio de rol y retiro, con 404 ante organizaciones ajenas. Es solo API y base de datos: las pantallas van en S2-07. Quedan fuera las invitaciones (S2-12) y el cierre de la organización, que depende de qué pase con sus negocios (S2-03).
 - **S2-02, terminada el 22 de diciembre de 2026:** municipios del DANE, 225 [barrios de Neiva](pruebas/s2-02-barrios.md) sin centro, categorías provisionales, vistas públicas y ciudad de notificación. Quedan pendientes los centros de los barrios (antes de S4-01) y confirmar las categorías con las entrevistas.
+- **S2-07, terminada el 22 de diciembre de 2026:** entrada al panel, alta de organización, cambio entre organizaciones, equipo y consulta de datos legales, con menú según permisos. Los negocios aparecerán en el menú con S2-03 y las invitaciones con S2-12. Limitaciones conocidas: los datos legales no se editan y un empleado no puede retirarse por su cuenta, porque la API exige `members.manage`.
 
 #### Preparación del Sprint 2
 

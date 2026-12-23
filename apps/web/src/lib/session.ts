@@ -1,5 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { serverGet } from './server-api';
 
 export interface Me {
   id: string;
@@ -17,31 +17,14 @@ export interface Me {
 export type SessionState =
   { status: 'signed-in'; me: Me } | { status: 'signed-out' } | { status: 'unavailable' };
 
-const TIMEOUT_MS = 5_000;
-
 /**
  * Sesión actual, leída en el servidor de la web. Solo sirve para decidir qué mostrar:
  * la API vuelve a comprobarla en cada operación.
  */
 export async function getSession(): Promise<SessionState> {
-  const cookie = (await cookies()).toString();
-  if (!cookie) return { status: 'signed-out' };
-  let response: Response;
-  try {
-    response = await fetch(`${process.env.API_INTERNAL_URL}/api/auth/me`, {
-      headers: { cookie },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch {
-    // Red caída, tiempo agotado o URL mal configurada.
-    return { status: 'unavailable' };
-  }
-  if (response.status === 401 || response.status === 403) return { status: 'signed-out' };
-  if (!response.ok) return { status: 'unavailable' };
-  try {
-    return { status: 'signed-in', me: (await response.json()) as Me };
-  } catch {
-    return { status: 'unavailable' };
-  }
+  const result = await serverGet<Me>('auth/me');
+  if (result.status === 'ok') return { status: 'signed-in', me: result.data };
+  if (result.status === 'signed-out' || result.status === 'forbidden')
+    return { status: 'signed-out' };
+  return { status: 'unavailable' };
 }

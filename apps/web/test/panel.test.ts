@@ -1,0 +1,158 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { ROLE_PERMISSIONS } from '@marketplace/contracts';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startNext } from './next-server';
+
+const OWNED = '01900000-0000-7000-8000-000000000001';
+const MANAGED = '01900000-0000-7000-8000-000000000002';
+const FOREIGN = '01900000-0000-7000-8000-000000000003';
+
+const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN') => ({
+  id,
+  name,
+  role,
+  type: 'COMPANY',
+  status: 'ACTIVE',
+  listingLimit: 200,
+  permissions: ROLE_PERMISSIONS[role],
+});
+const owned = organization(OWNED, 'Organización propia', 'OWNER');
+const managed = organization(MANAGED, 'Organización administrada', 'ADMIN');
+const member = (id: string, fullName: string, role: string) => ({
+  id,
+  userId: id,
+  fullName,
+  email: `${id}@example.test`,
+  role,
+  status: 'ACTIVE',
+});
+
+let api: Server;
+let web: Awaited<ReturnType<typeof startNext>>;
+let own: unknown[];
+let calls: string[];
+
+beforeAll(async () => {
+  // API simulada: solo las lecturas que hace el panel.
+  api = createServer((request, response) => {
+    const path = request.url!.replace('/api/', '');
+    calls.push(path);
+    const routes: Record<string, unknown> = {
+      'auth/me': {
+        id: 'u1',
+        email: 'u1@example.test',
+        fullName: 'Persona de prueba',
+        platformAdmin: false,
+        twoFactor: { enabled: false, verified: false },
+      },
+      'v1/orgs': { items: own },
+      [`v1/orgs/${OWNED}`]: owned,
+      [`v1/orgs/${MANAGED}`]: managed,
+      [`v1/orgs/${MANAGED}/members`]: {
+        items: [member('u1', 'Persona de prueba', 'ADMIN'), member('u2', 'Dueña', 'OWNER')],
+      },
+      [`v1/orgs/${OWNED}/legal-info`]: {
+        legalName: 'Prueba S.A.S.',
+        documentType: 'NIT',
+        documentNumber: '900000001',
+        notificationAddress: 'Dirección de prueba 1',
+        notificationCity: { id: OWNED, name: 'Neiva', department: 'Huila' },
+        phone: '+573000000000',
+      },
+      'v1/public/cities': {
+        items: [
+          { id: OWNED, name: 'Neiva', slug: 'neiva', department: 'Huila', isActive: true },
+          { id: MANAGED, name: 'Cali', slug: 'cali', department: 'Valle', isActive: false },
+        ],
+      },
+    };
+    const status = !request.headers.cookie?.includes('session=valida')
+      ? 401
+      : path in routes
+        ? 200
+        : 404;
+    response.writeHead(status, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(status === 200 ? routes[path] : { status }));
+  });
+  await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
+  web = await startNext({
+    API_INTERNAL_URL: `http://127.0.0.1:${(api.address() as AddressInfo).port}`,
+  });
+});
+afterAll(async () => {
+  await web?.stop();
+  api?.closeAllConnections();
+  api?.close();
+});
+beforeEach(() => {
+  own = [owned, managed];
+  calls = [];
+});
+
+const get = async (path: string, cookie = 'session=valida') => {
+  const response = await fetch(web.base + path, { headers: { cookie }, redirect: 'manual' });
+  return { response, body: await response.text(), location: response.headers.get('location') };
+};
+
+describe('entrada al panel', () => {
+  it.each(['/panel', '/panel/nueva', `/panel/${OWNED}`, `/panel/${OWNED}/equipo`])(
+    '%s pide iniciar sesión cuando la API rechaza la sesión',
+    async (path) => {
+      const { response, location } = await get(path, 'session=vencida');
+      expect(response.status).toBe(307);
+      expect(location).toContain('/ingresar');
+    },
+  );
+
+  it('lleva a crear, a la única organización o a la lista', async () => {
+    own = [];
+    expect((await get('/panel')).location).toContain('/panel/nueva');
+    own = [managed];
+    expect((await get('/panel')).location).toContain(`/panel/${MANAGED}`);
+    own = [owned, managed];
+    const { body } = await get('/panel');
+    expect(body).toContain('Organización propia');
+    expect(body).toContain('Organización administrada');
+  });
+
+  it('no enlaza una organización suspendida', async () => {
+    own = [{ ...owned, status: 'SUSPENDED' }];
+    const { response, body } = await get('/panel');
+    expect(response.status).toBe(200);
+    expect(body).toContain('Suspendida');
+    expect(body).not.toContain(`href="/panel/${OWNED}"`);
+  });
+
+  it('propone Neiva como ciudad de notificación', async () => {
+    const { body } = await get('/panel/nueva');
+    expect(body).toMatch(new RegExp(`<option value="${OWNED}" selected="">Neiva`));
+  });
+});
+
+describe('organización activa', () => {
+  it('responde 404 ante una organización ajena y no se guarda en caché', async () => {
+    const foreign = await get(`/panel/${FOREIGN}`);
+    expect(foreign.response.status).toBe(404);
+    expect(foreign.body).toContain('No encontramos la organización');
+    const { response, body } = await get(`/panel/${OWNED}`);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(body).toContain('Organización propia');
+  });
+
+  it('muestra los datos legales solo a quien tiene el permiso, sin pedirlos a la API', async () => {
+    expect((await get(`/panel/${OWNED}/datos`)).body).toContain('900000001');
+    calls = [];
+    const { body } = await get(`/panel/${MANAGED}/datos`);
+    expect(body).toContain('Solo los propietarios');
+    expect(calls).not.toContain(`v1/orgs/${MANAGED}/legal-info`);
+    expect(body).not.toContain(`href="/panel/${MANAGED}/datos"`);
+  });
+
+  it('un administrador no recibe controles sobre un propietario', async () => {
+    const { body } = await get(`/panel/${MANAGED}/equipo`);
+    expect(body).toContain('Rol de Persona de prueba');
+    expect(body).not.toContain('Rol de Dueña');
+    expect(body).not.toContain('<option value="OWNER"');
+  });
+});

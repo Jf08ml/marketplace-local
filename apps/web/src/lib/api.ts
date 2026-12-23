@@ -12,10 +12,14 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; problem: Problem
  * Llamada desde el navegador. Pasa por la web (/api/*), así que la cookie de sesión
  * y la cabecera Origin son las del propio sitio.
  */
-export async function api<T = unknown>(path: string, body?: unknown): Promise<ApiResult<T>> {
+export async function api<T = unknown>(
+  path: string,
+  body?: unknown,
+  method: 'GET' | 'POST' | 'PATCH' = body === undefined ? 'GET' : 'POST',
+): Promise<ApiResult<T>> {
   try {
     const response = await fetch(`/api/${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin',

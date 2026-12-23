@@ -10,20 +10,24 @@ beforeAll(async () => {
 afterAll(() => server?.stop());
 
 describe('API no disponible', () => {
-  it.each(['/cuenta', '/admin/segundo-factor'])(
-    '%s muestra un aviso con reintento y no envía a iniciar sesión',
-    async (path) => {
-      const response = await fetch(server.base + path, {
-        headers: { cookie: 'session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
-        redirect: 'manual',
-      });
-      const body = await response.text();
-      expect(response.status).toBe(200);
-      expect(body).toContain('No pudimos cargar tu cuenta');
-      expect(body).toContain('Reintentar');
-      expect(body).not.toContain('Datos de acceso');
-    },
-  );
+  it.each([
+    '/cuenta',
+    '/admin/segundo-factor',
+    '/panel',
+    '/panel/nueva',
+    '/panel/x',
+    '/panel/x/equipo',
+  ])('%s muestra un aviso con reintento y no envía a iniciar sesión', async (path) => {
+    const response = await fetch(server.base + path, {
+      headers: { cookie: 'session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
+      redirect: 'manual',
+    });
+    const body = await response.text();
+    expect(response.status).toBe(200);
+    expect(body).toContain('No pudimos cargar tu cuenta');
+    expect(body).toContain('Reintentar');
+    expect(body).not.toContain('Datos de acceso');
+  });
 
   it('sin cookie sigue enviando a iniciar sesión', async () => {
     const response = await fetch(`${server.base}/cuenta`, { redirect: 'manual' });

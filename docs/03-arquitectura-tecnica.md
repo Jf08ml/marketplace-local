@@ -71,6 +71,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 
 - Next.js reenvía `/api/*` a NestJS. Todo queda en el mismo dominio: cookies sencillas y sin CORS.
 - Las respuestas privadas llevan `Cache-Control: no-store`. **Solo se almacenan en caché datos leídos con acceso público.**
+- Cada página del panel comprueba sesión, organización y permisos con `loadPanel`, no en un layout: Next no vuelve a ejecutar los layouts al navegar (S2-07).
 - El mapa se carga cuando el usuario lo abre, para ahorrar datos y costos.
 - La PWA guarda recursos estáticos y una página sin conexión. Nunca guarda respuestas del panel.
 - Las páginas de categoría sin publicaciones no se indexan, para no crear páginas vacías.

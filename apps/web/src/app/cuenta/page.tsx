@@ -20,6 +20,15 @@ export default async function AccountPage() {
         <h2 className="font-semibold">Datos de acceso</h2>
         <p className="text-muted">{me.email}</p>
       </Card>
+      <Card className="grid gap-3">
+        <h2 className="font-semibold">Panel comercial</h2>
+        <p className="text-sm text-muted">Para quienes venden productos u ofrecen servicios.</p>
+        <div>
+          <ButtonLink href="/panel" variant="secondary">
+            Ir al panel
+          </ButtonLink>
+        </div>
+      </Card>
       {me.platformAdmin && (
         <Card className="grid gap-3">
           <h2 className="font-semibold">Administración de la plataforma</h2>
