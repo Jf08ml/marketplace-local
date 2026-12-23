@@ -3,6 +3,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { ENV, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { JobsModule } from './modules/jobs/index.js';
+import { StorageModule } from './modules/media/index.js';
 
 @Global()
 @Module({ providers: [{ provide: ENV, useFactory: () => loadWorkerEnv() }], exports: [ENV] })
@@ -18,6 +19,7 @@ class WorkerConfigModule {}
     }),
     DatabaseModule,
     JobsModule,
+    StorageModule,
   ],
 })
 export class WorkerModule {}

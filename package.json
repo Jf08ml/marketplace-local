@@ -18,7 +18,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:contrast",
     "test": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test && pnpm --filter @marketplace/web test",
     "test:integration": "pnpm --filter @marketplace/contracts build && pnpm --filter @marketplace/api test:integration",
-    "db:up": "docker compose up -d --wait",
+    "db:up": "docker compose up -d --wait && pnpm --filter @marketplace/api storage:setup",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @marketplace/api db:migrate",
     "db:generate": "pnpm --filter @marketplace/api db:generate",

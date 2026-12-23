@@ -14,6 +14,9 @@ const content = readFileSync(new URL('.env.example', root), 'utf8')
     if (line.startsWith('AUTH_ENCRYPTION_KEY=')) {
       return `AUTH_ENCRYPTION_KEY=${randomBytes(32).toString('base64')}`;
     }
+    if (line.startsWith('S3_SECRET_ACCESS_KEY=')) {
+      return `S3_SECRET_ACCESS_KEY=${randomBytes(24).toString('hex')}`;
+    }
     return line.replace(':CLAVE@', `:${randomBytes(24).toString('hex')}@`);
   })
   .join('\n')

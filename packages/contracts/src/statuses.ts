@@ -16,3 +16,11 @@ export const BUSINESS_STATUSES = [
 export const BRANCH_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
 export const LOCATION_VISIBILITIES = ['PUBLIC', 'APPROXIMATE', 'HIDDEN'] as const;
 export const COVERAGE_AREA_TYPES = ['CITY', 'NEIGHBORHOOD', 'RADIUS'] as const;
+export const MEDIA_PURPOSES = [
+  'BUSINESS_LOGO',
+  'LISTING_IMAGE',
+  'REQUEST_ATTACHMENT',
+  'IMPORT_FILE',
+] as const;
+export const MEDIA_STATUSES = ['PENDING_UPLOAD', 'PROCESSING', 'READY', 'REJECTED'] as const;
+export const MEDIA_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;

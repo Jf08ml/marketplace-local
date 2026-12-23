@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "storage:setup": "tsx --env-file-if-exists=../../.env scripts/storage-setup.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env scripts/db-migrate.ts",
     "db:reset": "tsx --env-file-if-exists=../../.env scripts/db-reset.ts"
@@ -22,6 +23,7 @@
     "@nestjs/platform-express": "12.7.4",
     "@nestjs/swagger": "12.2.0",
     "@node-rs/argon2": "2.2.2",
+    "aws4fetch": "1.0.20",
     "drizzle-orm": "0.45.4",
     "nestjs-pino": "5.3.2",
     "nodemailer": "10.6.10",
@@ -29,6 +31,7 @@
     "pino-http": "11.0.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {

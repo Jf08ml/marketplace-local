@@ -14,5 +14,13 @@ for (const [name, value] of Object.entries(process.env)) {
     process.env[name] = withDatabase(url, 'marketplace_test').href;
   }
 }
+// Buckets propios: las pruebas no tocan las imágenes de desarrollo.
+for (const name of ['S3_BUCKET_PRIVATE', 'S3_BUCKET_PUBLIC']) {
+  const bucket = process.env[name];
+  if (bucket && !bucket.endsWith('-test')) process.env[name] = `${bucket}-test`;
+}
+if (process.env.S3_ENDPOINT) {
+  process.env.S3_PUBLIC_URL = `${process.env.S3_ENDPOINT}/${process.env.S3_BUCKET_PUBLIC}`;
+}
 process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';

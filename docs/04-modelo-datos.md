@@ -238,7 +238,7 @@ El MVP no permite roles personalizados.
 
 `opening_hours` guarda hasta tres franjas por día (`mon` a `sun`) en hora local. Un día ausente es cerrado; el campo nulo es «sin informar». Una franja que pasa de medianoche se divide en dos días. Una sucursal no se borra: se marca `INACTIVE` y deja de ser pública.
 
-Implementadas en S2-03 (migraciones `0011` y `0012`). Faltan `logo_media_id` (S2-06), `verified_at` (S3-02) y los promedios de reseñas, que se añadirán con esas funciones. El `slug` sale del nombre al crear el negocio y no cambia al renombrarlo.
+Implementadas en S2-03 (migraciones `0011` y `0012`). `logo_media_id` llegó con S2-06. Faltan `verified_at` (S3-02) y los promedios de reseñas, que se añadirán con esas funciones. El `slug` sale del nombre al crear el negocio y no cambia al renombrarlo.
 
 ## 5. Territorios y cobertura
 
@@ -298,6 +298,8 @@ Implementadas en S2-02 (migraciones `0007` a `0010`), sin la columna `boundary`,
 | visibility | text | `PUBLIC`, `PRIVATE` |
 
 RLS: organización activa o usuario dueño.
+
+Implementada en S2-06 (migraciones `0018` y `0019`), por ahora solo con `BUSINESS_LOGO`. El panel no escribe en la tabla: usa `create_media`, `enqueue_media` y `set_business_logo`. El worker solo cierra el archivo de su tarea y limpia con `take_expired_media` y `forget_media`.
 
 ## 7. Catálogo y publicaciones
 

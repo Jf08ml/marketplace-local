@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loadStorageEnv, type StorageEnv } from './storage-env.js';
 
 const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
@@ -49,8 +50,12 @@ const schema = z.object({
 /** El worker aparte no recibe las demás credenciales. */
 const workerSchema = schema.pick({ NODE_ENV: true, LOG_LEVEL: true, DATABASE_URL_WORKER: true });
 
-export type Env = z.infer<typeof schema> & { WORKER_IN_API: boolean };
-export type WorkerEnv = z.infer<typeof workerSchema>;
+interface WithStorage {
+  /** `null` si no hay almacenamiento: subir imágenes no está disponible. */
+  STORAGE: StorageEnv | null;
+}
+export type Env = z.infer<typeof schema> & WithStorage & { WORKER_IN_API: boolean };
+export type WorkerEnv = z.infer<typeof workerSchema> & WithStorage;
 export const ENV = Symbol('ENV');
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -58,11 +63,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (env.NODE_ENV === 'production' && !env.WEB_ORIGIN.startsWith('https://')) {
     throw new Error('WEB_ORIGIN debe usar https en producción.');
   }
-  return { ...env, WORKER_IN_API: env.WORKER_IN_API ?? env.NODE_ENV === 'development' };
+  return {
+    ...env,
+    WORKER_IN_API: env.WORKER_IN_API ?? env.NODE_ENV === 'development',
+    STORAGE: loadStorageEnv(source),
+  };
 }
 
 export function loadWorkerEnv(source: NodeJS.ProcessEnv = process.env): WorkerEnv {
-  return parse(workerSchema, source);
+  return { ...parse(workerSchema, source), STORAGE: loadStorageEnv(source) };
 }
 
 function parse<T extends { NODE_ENV: string }>(target: z.ZodType<T>, source: NodeJS.ProcessEnv): T {

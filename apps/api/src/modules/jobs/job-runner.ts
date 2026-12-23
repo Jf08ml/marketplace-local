@@ -7,7 +7,7 @@ import { DatabaseService } from '../../database/database.service.js';
 import { describeFailure } from './job-failure.js';
 import { JobError, JobRegistry, type Job } from './job-registry.js';
 
-const IDLE_MS = 5_000;
+const IDLE_MS = 2_000;
 const RECOVERY_MS = 60_000;
 /** Menor que los 10 minutos tras los que la base da la tarea por abandonada. */
 export const JOB_TIMEOUT_MS = 5 * 60_000;
@@ -21,7 +21,6 @@ export class JobRunner implements BeforeApplicationShutdown {
   private readonly worker = `${hostname()}-${randomUUID()}`;
   private readonly stopping = new AbortController();
   private loop?: Promise<void>;
-  private recoveredAt = 0;
 
   constructor(
     private readonly db: DatabaseService,
@@ -77,12 +76,18 @@ export class JobRunner implements BeforeApplicationShutdown {
 
   private async run(): Promise<void> {
     const { signal } = this.stopping;
+    const periodic = [
+      { everyMs: RECOVERY_MS, run: () => this.recoverStalled() },
+      ...this.registry.periodic,
+    ].map((task) => ({ ...task, next: 0 }));
     while (!signal.aborted) {
       let worked = false;
       try {
-        if (Date.now() - this.recoveredAt >= RECOVERY_MS) {
-          await this.recoverStalled();
-          this.recoveredAt = Date.now();
+        for (const task of periodic) {
+          if (Date.now() < task.next || signal.aborted) continue;
+          // Antes de ejecutarla: si falla, espera su turno y no frena la cola.
+          task.next = Date.now() + task.everyMs;
+          await task.run();
         }
         worked = await this.runNext();
       } catch (error) {

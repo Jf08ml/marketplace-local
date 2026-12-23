@@ -108,7 +108,8 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `POST /v1/orgs/:orgId/listings/:id/publish` · `/pause` · `/archive` | `listings.publish` | Cambiar estado |
 | `POST /v1/orgs/:orgId/imports` · `/:id/confirm` | `imports.run` | Importar |
 | `POST /v1/orgs/:orgId/requests/:id/quotes` | `quotes.manage` | Cotizar |
-| `POST /v1/media/uploads` | Usuario | Obtener subida firmada |
+| `POST /v1/orgs/:id/media/uploads` · `/media/:id/complete` · `GET /media/:id` | Miembro con el permiso del propósito | Obtener subida firmada, avisar que terminó y consultar el estado (S2-06). La de consumidores llega con las solicitudes |
+| `PUT` · `DELETE /v1/orgs/:id/businesses/:id/logo` | `business.manage` | Asociar o quitar el logo |
 | `/v1/admin/*` | Administrador de plataforma | Verificación, moderación y operación |
 
 Los estados cambian mediante acciones explícitas, no con un `PATCH status`.
@@ -335,7 +336,16 @@ Lo cubierto y lo pendiente al cierre del Sprint 1 está en el [informe de aislam
 4. Las imágenes de publicaciones pasan al espacio público. Las de solicitudes permanecen privadas y se ven con enlaces temporales.
 5. Los archivos sin asociar se borran a las 24 horas.
 
-Límites: JPG, PNG o WebP; 10 MB por imagen. No se acepta SVG. HEIC se evaluará si los teléfonos de los comercios lo exigen.
+Límites: JPG, PNG o WebP; 10 MB y 25 megapíxeles por imagen (12,5 si es progresiva o entrelazada, por memoria). No se acepta SVG. HEIC se evaluará si los teléfonos de los comercios lo exigen.
+
+**Implementado en S2-06** (`modules/media`), por ahora solo para el logo:
+
+- La firma incluye el tipo y el tamaño. El worker los vuelve a comprobar y nunca lee más de 10 MB.
+- El original se borra al terminar, porque conserva los metadatos. Solo quedan los tres tamaños.
+- Los tamaños se publican con un nombre que no se puede adivinar, aunque el negocio esté en borrador. La dirección solo la ve su organización hasta que el negocio se publique.
+- La limpieza revisa cada hora los archivos que nadie usa desde hace 24 horas, también el logo reemplazado.
+- **Memoria:** procesar la imagen más pesada admitida lleva la API con el worker incluido a unos 165 MB de sus 256 MB. Sin los valores `MALLOC_*` del `Dockerfile`, varias seguidas agotaban la memoria.
+- **Local:** VersityGW en `compose.yaml`, con la misma API S3. Sin las variables `S3_*` la API arranca, pero subir imágenes responde 503.
 
 ## 9. Mapas y geolocalización
 

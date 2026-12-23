@@ -7,12 +7,14 @@ import {
   saveBranchSchema,
   saveBusinessSchema,
   saveServiceProfileSchema,
+  setLogoSchema,
   type Coverage,
   type Organization,
   type PrivateBaseInput,
   type SaveBranchInput,
   type SaveBusinessInput,
   type ServiceProfile,
+  type SetLogoInput,
 } from '@marketplace/contracts';
 import { ApiResult, ZodBody } from '../../common/openapi.js';
 import { UuidPipe } from '../../common/uuid.pipe.js';
@@ -81,6 +83,29 @@ export class BusinessesController {
     @Param('businessId', UuidPipe) businessId: string,
   ) {
     await this.businesses.archive(actor(session, org), businessId);
+  }
+
+  @Put(':businessId/logo')
+  @OrganizationAccess('business.manage')
+  @ApiResult(200, businessSchema, 400, 401, 403, 404, 409)
+  setLogo(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('businessId', UuidPipe) businessId: string,
+    @ZodBody(setLogoSchema) { mediaId }: SetLogoInput,
+  ) {
+    return this.businesses.setLogo(actor(session, org), businessId, mediaId);
+  }
+
+  @Delete(':businessId/logo')
+  @OrganizationAccess('business.manage')
+  @ApiResult(200, businessSchema, 401, 403, 404, 409)
+  deleteLogo(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('businessId', UuidPipe) businessId: string,
+  ) {
+    return this.businesses.setLogo(actor(session, org), businessId, null);
   }
 
   @Post(':businessId/branches')

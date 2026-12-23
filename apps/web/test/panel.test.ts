@@ -28,6 +28,7 @@ const business = {
   id: BUSINESS,
   name: 'Negocio de prueba',
   slug: 'negocio-de-prueba',
+  logo: null,
   status: 'DRAFT',
   description: null,
   whatsappPhone: null,
@@ -241,6 +242,7 @@ describe('negocios', () => {
     expect(body).toContain('Servicio de prueba');
     expect(body).toContain('Hasta 2,5 km');
     expect(body).toContain('Archivar negocio');
+    expect(body).toContain('Subir logo');
   });
 
   it.each([
@@ -259,6 +261,7 @@ describe('negocios', () => {
     expect(detail.body).toContain('Negocio de prueba');
     expect(detail.body).not.toContain(path);
     expect(detail.body).not.toContain('Archivar negocio');
+    expect(detail.body).not.toContain('Subir logo');
   });
 
   it('responde 404 ante un negocio o una sucursal que no son de la organización', async () => {

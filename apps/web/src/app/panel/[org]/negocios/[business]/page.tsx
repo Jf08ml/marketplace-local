@@ -5,6 +5,7 @@ import { ButtonLink } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
 import { ServiceUnavailable } from '@/features/account/service-unavailable';
 import { ArchiveBusiness } from '@/features/businesses/archive-business';
+import { BusinessLogo } from '@/features/businesses/business-logo';
 import { describeDay } from '@/features/businesses/hours';
 import { DAYS, STATUS_LABELS, VISIBILITY } from '@/features/businesses/labels';
 import {
@@ -90,6 +91,8 @@ export default async function BusinessPage({
           </ul>
         </Card>
       )}
+
+      <BusinessLogo orgId={organization.id} business={business} canManage={canManage} />
 
       <Card className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

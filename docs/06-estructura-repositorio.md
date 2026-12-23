@@ -152,7 +152,7 @@ Código, tablas y API en inglés. Interfaz, rutas visibles y documentación en e
 |---|---|
 | Base de datos | `DATABASE_URL_PUBLIC`, `_USER`, `_PLATFORM`, `_WORKER`, `_AUTH`, `_OWNER` |
 | Aplicación | `WEB_ORIGIN`, `API_INTERNAL_URL`, `AUTH_ENCRYPTION_KEY`; `VISITOR_HASH_SECRET` (con la analítica) |
-| Archivos | `S3_ENDPOINT`, `S3_BUCKET_PUBLIC`, `S3_BUCKET_PRIVATE` y credenciales |
+| Archivos | `S3_ENDPOINT`, `S3_BUCKET_PUBLIC`, `S3_BUCKET_PRIVATE`, `S3_PUBLIC_URL` y credenciales. Opcionales, pero todas o ninguna |
 | Externos | `NEXT_PUBLIC_MAPBOX_TOKEN`, `SMTP_URL`, `MAIL_FROM` |
 
 `DATABASE_URL_OWNER` solo está disponible durante las migraciones, nunca en web, API o worker. El token del mapa se restringe por dominio.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { imageSchema } from './media.js';
 import { phoneSchema } from './organizations.js';
 import { positionSchema } from './position.js';
 import { coverageSchema, saveServiceProfileSchema } from './services.js';
@@ -110,6 +111,7 @@ export const branchSchema = z.object({
 });
 /** Vista del panel: incluye direcciones ocultas. Nunca se entrega al público. */
 export const businessSchema = businessSummarySchema.extend({
+  logo: imageSchema.nullable(),
   description: z.string().nullable(),
   whatsappPhone: z.string().nullable(),
   publicPhone: z.string().nullable(),

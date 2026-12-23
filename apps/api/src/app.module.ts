@@ -12,6 +12,7 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { JobsModule } from './modules/jobs/index.js';
 import { MailModule } from './modules/mail/mailer.js';
+import { MediaModule } from './modules/media/index.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { TerritoryModule } from './modules/territory/territory.module.js';
 
@@ -49,6 +50,7 @@ import { TerritoryModule } from './modules/territory/territory.module.js';
     OrganizationsModule,
     TerritoryModule,
     CatalogModule,
+    MediaModule,
     BusinessesModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],

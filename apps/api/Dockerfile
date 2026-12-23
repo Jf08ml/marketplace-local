@@ -32,6 +32,9 @@ CMD ["node_modules/.bin/tsx", "scripts/db-migrate.ts"]
 # API.
 FROM node:24-slim AS api
 ENV NODE_ENV=production
+# Al procesar imágenes, glibc retiene la memoria liberada: tras unas 15 fotos pesadas el contenedor
+# superaba sus 256 MB. Con estos valores la devuelve al sistema (medido en S2-06).
+ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 WORKDIR /repo
 COPY --from=prod-deps /repo /repo
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist

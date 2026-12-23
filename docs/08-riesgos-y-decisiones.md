@@ -144,7 +144,7 @@ Valores mensuales en USD, sin impuestos:
 | Worker | Incluido en API | $7 | Render; se supone la misma tarifa |
 | PostgreSQL | $6 | $19 | Render, 256 MB y 1 GB |
 | Disco de base de datos | $0,30 | $3 | Render, supuesto de 1 GB y 10 GB a $0,30 |
-| Imágenes | $0 | $0 | [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/), hasta 10 GB |
+| Imágenes | $0 | $0 | [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/), hasta 10 GB; después, US$0,0185 por GB al mes. Revisado el 22 de diciembre de 2026. Exige completar una suscripción («checkout»); su documentación no dice si pide tarjeta |
 | Mapa | $0 | $0 | [Mapbox](https://www.mapbox.com/pricing/), hasta 50.000 cargas |
 | Correo | $0 | $0 | Resend, según [tercero](https://apidog.com/blog/cloudflare-email-service-vs-resend/): 3.000 al mes y 100 al día |
 | **Total** | **$20,30** | **$43** | |

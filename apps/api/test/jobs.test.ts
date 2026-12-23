@@ -168,6 +168,22 @@ describe('procesar tareas', () => {
     expect(await find(later)).toMatchObject({ status: 'QUEUED', attempts: 0 });
   });
 
+  it('ejecuta los trabajos periódicos al arrancar; si uno falla, la cola sigue', async () => {
+    const id = await enqueue();
+    const registry = new JobRegistry();
+    registry.register(type, () => Promise.resolve());
+    let runs = 0;
+    registry.registerPeriodic(60_000, () => {
+      runs++;
+      return Promise.reject(new Error('falla'));
+    });
+    const worker = new JobRunner(db, registry);
+    worker.start();
+    await expect.poll(async () => (await find(id)).status, { timeout: 8_000 }).toBe('SUCCEEDED');
+    await worker.beforeApplicationShutdown();
+    expect(runs).toBe(1);
+  }, 10_000);
+
   it('al cerrar durante una tarea la deja para reintentar', async () => {
     const id = await enqueue();
     let started!: () => void;

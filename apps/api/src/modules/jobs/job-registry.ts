@@ -26,14 +26,28 @@ export class JobError extends Error {
   }
 }
 
+export interface PeriodicTask {
+  everyMs: number;
+  run: () => Promise<void>;
+}
+
 /** Cada módulo registra aquí, al iniciar, los tipos de tarea que sabe procesar. */
 @Injectable()
 export class JobRegistry {
   private readonly handlers = new Map<string, JobHandler>();
+  readonly periodic: PeriodicTask[] = [];
 
   register(type: string, handler: JobHandler): void {
     if (this.handlers.has(type)) throw new Error(`Tipo de tarea repetido: ${type}`);
     this.handlers.set(type, handler);
+  }
+
+  /**
+   * Trabajo repetido, sin fila en la cola. También se ejecuta al arrancar. Puede coincidir en dos
+   * workers, así que debe apoyarse en una función de la base que reparta el trabajo.
+   */
+  registerPeriodic(everyMs: number, run: () => Promise<void>): void {
+    this.periodic.push({ everyMs, run });
   }
 
   get types(): string[] {

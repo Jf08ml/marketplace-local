@@ -80,6 +80,13 @@ services:
       # Traefik de Dokploy es el único proxy delante de la API.
       TRUST_PROXY_HOPS: '1'
       PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:?}
+      # Imágenes. Opcionales: sin ellas la API arranca igual, pero no se pueden subir.
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_BUCKET_PRIVATE: ${S3_BUCKET_PRIVATE:-}
+      S3_BUCKET_PUBLIC: ${S3_BUCKET_PUBLIC:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       NODE_OPTIONS: --max-old-space-size=160
     expose:
       - '4000'

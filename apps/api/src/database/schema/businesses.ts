@@ -22,6 +22,7 @@ import {
 import { categories } from './catalog.js';
 import { createdAt, id, oneOf, updatedAt } from './columns.js';
 import { users } from './identity.js';
+import { mediaAssets } from './media.js';
 import { organizations } from './organizations.js';
 import { cities, geographyPoint, neighborhoods } from './territory.js';
 
@@ -31,7 +32,7 @@ const organizationId = () =>
     .notNull()
     .references(() => organizations.id);
 
-/** El logo llega con las imágenes (S2-06), `verified_at` con la verificación (S3-02). */
+/** `verified_at` llega con la verificación (S3-02). */
 export const businesses = pgTable(
   'businesses',
   {
@@ -40,6 +41,7 @@ export const businesses = pgTable(
     name: text().notNull(),
     slug: text().notNull().unique(),
     description: text(),
+    logoMediaId: uuid(),
     whatsappPhone: text(),
     publicPhone: text(),
     status: text({ enum: BUSINESS_STATUSES }).notNull().default('DRAFT'),
@@ -51,6 +53,12 @@ export const businesses = pgTable(
   (t) => [
     // Destino de las claves compuestas: impiden relacionar datos de dos organizaciones.
     unique('businesses_organization_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'businesses_logo_fk',
+      columns: [t.organizationId, t.logoMediaId],
+      foreignColumns: [mediaAssets.organizationId, mediaAssets.id],
+    }),
+    index('businesses_logo_idx').on(t.logoMediaId),
     index('businesses_organization_status_idx').on(t.organizationId, t.status),
     index('businesses_active_idx')
       .on(t.id)

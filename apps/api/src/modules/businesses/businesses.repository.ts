@@ -4,6 +4,7 @@ import type {
   Business,
   BusinessLocation,
   BusinessSummary,
+  Image,
   LocationInput,
   SaveBranchInput,
   SaveBusinessInput,
@@ -18,11 +19,15 @@ import {
   businessLocations,
   categories,
   cities,
+  mediaAssets,
   neighborhoods,
 } from '../../database/schema/index.js';
 
 /** Los servicios y la cobertura los añade `ServicesRepository`. */
-export type BusinessBase = Omit<Business, 'serviceProfile' | 'coverage'>;
+export type BusinessBase = Omit<Business, 'serviceProfile' | 'coverage' | 'logo'> & {
+  /** Claves de los tres tamaños. */
+  logoKeys: Image | null;
+};
 
 /** Quién escribe y dónde. RLS exige que coincida con el contexto de la transacción. */
 export interface Actor {
@@ -74,8 +79,10 @@ export class BusinessesRepository {
         description: businesses.description,
         whatsappPhone: businesses.whatsappPhone,
         publicPhone: businesses.publicPhone,
+        logoKeys: mediaAssets.variants,
       })
       .from(businesses)
+      .leftJoin(mediaAssets, eq(mediaAssets.id, businesses.logoMediaId))
       .where(eq(businesses.id, businessId));
     if (!business) return undefined;
 
@@ -166,6 +173,11 @@ export class BusinessesRepository {
 
   async archive(tx: Transaction, businessId: string) {
     await tx.execute(sql`select app.archive_business(${businessId})`);
+  }
+
+  /** Nulo quita el logo. */
+  async setLogo(tx: Transaction, businessId: string, mediaId: string | null) {
+    await tx.execute(sql`select app.set_business_logo(${businessId}, ${mediaId})`);
   }
 
   /** Cuántas de estas categorías están activas, igual que en la vista pública. */

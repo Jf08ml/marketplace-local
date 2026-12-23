@@ -7,6 +7,7 @@ import {
 import type {
   Business,
   Coverage,
+  Image,
   PrivateBaseInput,
   SaveBranchInput,
   SaveBusinessInput,
@@ -15,6 +16,7 @@ import type {
 import { translateDatabaseError, violatedConstraint } from '../../common/database-error.js';
 import { DatabaseService, type Transaction } from '../../database/database.service.js';
 import { RateLimiter } from '../auth/index.js';
+import { Storage } from '../media/index.js';
 import { BUSINESS_ERRORS } from './business-errors.js';
 import { BusinessesRepository, type Actor } from './businesses.repository.js';
 import { ServicesRepository } from './services.repository.js';
@@ -30,6 +32,7 @@ export class BusinessesService {
     private readonly repository: BusinessesRepository,
     private readonly services: ServicesRepository,
     private readonly limiter: RateLimiter,
+    private readonly storage: Storage,
   ) {}
 
   async list(actor: Actor) {
@@ -69,6 +72,10 @@ export class BusinessesService {
 
   async archive(actor: Actor, businessId: string): Promise<void> {
     await this.run(actor, (tx) => this.repository.archive(tx, businessId));
+  }
+
+  setLogo(actor: Actor, businessId: string, mediaId: string | null) {
+    return this.edit(actor, businessId, (tx) => this.repository.setLogo(tx, businessId, mediaId));
   }
 
   createBranch(actor: Actor, businessId: string, input: SaveBranchInput) {
@@ -146,10 +153,21 @@ export class BusinessesService {
   private async require(tx: Transaction, businessId: string): Promise<Business> {
     const business = await this.repository.find(tx, businessId);
     if (!business) throw new NotFoundException(BUSINESS_ERRORS.BUSINESS_NOT_FOUND);
+    const { logoKeys, ...fields } = business;
     return {
-      ...business,
+      ...fields,
+      logo: this.logoUrls(logoKeys),
       serviceProfile: await this.services.findProfile(tx, businessId),
       coverage: await this.services.findCoverage(tx, businessId),
+    };
+  }
+
+  private logoUrls(keys: Image | null): Image | null {
+    if (!keys || !this.storage.configured) return null;
+    return {
+      small: this.storage.publicUrl(keys.small),
+      medium: this.storage.publicUrl(keys.medium),
+      large: this.storage.publicUrl(keys.large),
     };
   }
 

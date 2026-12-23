@@ -127,7 +127,38 @@ eso solo vive en este secreto y se crea con caducidad. Cuando caduque, el paso �
 Dokploy» falla: genera otra, repite `gh secret set DOKPLOY_API_KEY --env staging` y borra la vieja.
 El flujo usa la API (`x-api-key`), no el _Webhook URL_ del servicio.
 
-### 7. Comprobar
+### 7. Imágenes con Cloudflare R2 (tú, cuando quieras activarlas)
+
+Sin este paso todo funciona menos subir imágenes. Activar R2 exige completar una suscripción en
+Cloudflare. El plan gratuito incluye 10 GB al mes; lo que lo supere se cobra. Revisa lo que muestra la
+pantalla antes de aceptar.
+
+1. Crea dos buckets: `marketplace-staging-private` y `marketplace-staging-public`.
+2. En el **público** → Settings → Custom Domains, añade `media-staging-marketplace.juanfe.dev`. En el
+   privado no actives ningún acceso público.
+3. En el **privado** → Settings → CORS Policy, permite que la web suba archivos:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://staging-marketplace.juanfe.dev"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+4. En el **privado** → Settings → Object lifecycle rules, borra a los 2 días lo que empiece por
+   `uploads/`. Es una segunda red: el worker ya borra los originales.
+5. Crea un token de API de R2 con permiso **Object Read & Write**, limitado a esos dos buckets.
+6. En Dokploy → Environment, completa `S3_ENDPOINT` (`https://ID_DE_CUENTA.r2.cloudflarestorage.com`),
+   `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, los dos nombres de bucket y
+   `S3_PUBLIC_URL=https://media-staging-marketplace.juanfe.dev`. Redespliega. Si falta alguna, la API no
+   arranca y su registro dice cuál.
+7. Sube un logo desde el panel. Falta confirmar con R2 real que respeta el tamaño firmado; en local sí.
+
+### 8. Comprobar
 
 - `https://api-staging-marketplace.juanfe.dev/api/health/ready` responde `{"status":"ok"}`.
 - Registro completo en `https://staging-marketplace.juanfe.dev/registro` con un correo de la lista.
@@ -143,7 +174,8 @@ reintentos aparece como «Tarea sin más reintentos».
 ## Límites de memoria
 
 El VPS tiene 1,9 GB y lo comparte otro proyecto. PostgreSQL y la API tienen 256 MB cada uno como
-máximo; en una prueba local usaron unos 68 MB y 52 MB. La web no ocupa memoria del VPS.
+máximo; en una prueba local usaron unos 68 MB y 60 MB. Al procesar las imágenes más pesadas, la API
+llegó a unos 165 MB. La web no ocupa memoria del VPS.
 
 ## Pendiente
 

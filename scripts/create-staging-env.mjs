@@ -36,6 +36,13 @@ SMTP_URL=smtp://USUARIO:CLAVE@SERVIDOR_SMTP:587
 MAIL_FROM=Marketplace Neiva (staging) <REMITENTE_VERIFICADO>
 # Solo estos destinatarios reciben correo: correos o @dominios separados por comas.
 MAIL_ALLOWED_RECIPIENTS=TU_CORREO@ejemplo.com
+# Imágenes (Cloudflare R2). Vacías: no se pueden subir. Ver deploy/staging/README.md.
+S3_ENDPOINT=
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
+S3_BUCKET_PRIVATE=
+S3_BUCKET_PUBLIC=
+S3_PUBLIC_URL=
 LOG_LEVEL=info
 IMAGE_TAG=staging
 `;
