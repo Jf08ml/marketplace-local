@@ -17,6 +17,8 @@ describe('API no disponible', () => {
     '/panel/nueva',
     '/panel/x',
     '/panel/x/equipo',
+    '/panel/x/negocios',
+    '/panel/x/negocios/y',
   ])('%s muestra un aviso con reintento y no envía a iniciar sesión', async (path) => {
     const response = await fetch(server.base + path, {
       headers: { cookie: 'session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },

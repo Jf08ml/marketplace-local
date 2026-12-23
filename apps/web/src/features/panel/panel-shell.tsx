@@ -4,7 +4,7 @@ import { cx } from '@/lib/cx';
 import { ROLE_LABELS } from './labels';
 import type { PanelContext } from './load-panel';
 
-type Section = 'inicio' | 'equipo' | 'datos';
+type Section = 'inicio' | 'negocios' | 'equipo' | 'datos';
 
 /** Marco del panel: organización activa, cambio de organización y menú según permisos. */
 export function PanelShell({
@@ -22,6 +22,7 @@ export function PanelShell({
   const base = `/panel/${organization.id}`;
   const links = [
     { id: 'inicio', href: base, label: 'Inicio', visible: true },
+    { id: 'negocios', href: `${base}/negocios`, label: 'Negocios', visible: true },
     { id: 'equipo', href: `${base}/equipo`, label: 'Equipo', visible: true },
     {
       id: 'datos',
@@ -71,14 +72,14 @@ export function PanelShell({
         </details>
       </div>
       <nav aria-label="Panel" className="overflow-x-auto border-b border-line">
-        <ul className="flex gap-1">
+        <ul className="flex sm:gap-1">
           {links.map((link) => (
             <li key={link.id}>
               <Link
                 href={link.href}
                 aria-current={link.id === section ? 'page' : undefined}
                 className={cx(
-                  'flex min-h-11 items-center border-b-2 px-4 text-sm font-semibold whitespace-nowrap',
+                  'flex min-h-11 items-center border-b-2 px-2.5 text-sm font-semibold whitespace-nowrap sm:px-4',
                   link.id === section
                     ? 'border-brand-700 text-brand-700'
                     : 'border-transparent text-muted hover:text-ink',

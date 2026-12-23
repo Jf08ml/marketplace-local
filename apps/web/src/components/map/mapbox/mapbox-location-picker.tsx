@@ -59,9 +59,11 @@ export default function MapboxLocationPicker({
     instance.on('click', (event) => onChangeRef.current(fromLngLat(event.lngLat)));
     instance.on('error', (event) => {
       const status = (event.error as { status?: number } | undefined)?.status;
+      const rejected = status === 401 || status === 403;
+      if (rejected) console.error('Mapbox rechazó el token: revisa que permita esta dirección.');
       setError(
-        status === 401 || status === 403
-          ? 'Mapbox rechazó el token: revisa que sea válido y que permita esta dirección.'
+        rejected
+          ? 'El mapa no está disponible por ahora. Inténtalo de nuevo más tarde.'
           : 'No se pudo cargar parte del mapa. Revisa la conexión.',
       );
     });

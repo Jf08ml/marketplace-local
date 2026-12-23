@@ -26,7 +26,7 @@ export default async function PanelHomePage({ params }: PageProps<'/panel/[org]'
         </dl>
       </Card>
       <p className="text-sm text-muted">
-        Todavía no se pueden crear negocios ni publicaciones: esa parte está en construcción.
+        Empieza por «Negocios». Las publicaciones todavía están en construcción.
       </p>
     </PanelShell>
   );

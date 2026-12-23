@@ -27,10 +27,10 @@ function MapMessage({ children }: { children: React.ReactNode }) {
 /** Mapa para elegir una ubicación. No expone nada del proveedor. */
 export function LocationPicker(props: LocationPickerProps) {
   if (!token) {
+    // Quien lo lee es un comerciante: el detalle técnico queda en la consola.
+    console.error('Falta NEXT_PUBLIC_MAPBOX_TOKEN: defínelo y vuelve a compilar.');
     return (
-      <MapMessage>
-        Falta el token del mapa: define <code>NEXT_PUBLIC_MAPBOX_TOKEN</code> y vuelve a compilar.
-      </MapMessage>
+      <MapMessage>El mapa no está disponible por ahora. Inténtalo de nuevo más tarde.</MapMessage>
     );
   }
   return <MapboxLocationPicker {...props} accessToken={token} className={props.className} />;

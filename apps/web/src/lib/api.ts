@@ -15,7 +15,7 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; problem: Problem
 export async function api<T = unknown>(
   path: string,
   body?: unknown,
-  method: 'GET' | 'POST' | 'PATCH' = body === undefined ? 'GET' : 'POST',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = body === undefined ? 'GET' : 'POST',
 ): Promise<ApiResult<T>> {
   try {
     const response = await fetch(`/api/${path}`, {

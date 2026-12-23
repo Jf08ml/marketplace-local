@@ -265,7 +265,7 @@ Implementadas en S2-02 (migraciones `0007` a `0010`), sin la columna `boundary`,
 | position | geography(Point,4326)? | Obligatoria si es `PUBLIC` |
 | visibility | text | `PUBLIC`, `APPROXIMATE`, `HIDDEN` |
 
-Índice: GiST `(position)`. La vista pública solo entrega la posición exacta si es `PUBLIC`. Implementada en S2-03: `HIDDEN` por defecto, `APPROXIMATE` exige barrio y la base privada nunca es `PUBLIC`. **Mientras los barrios no tengan centro, una ubicación aproximada sale sin punto, solo con el barrio.** Solo se aceptan ciudades con `is_active`.
+Índice: GiST `(position)`. La vista pública solo entrega la posición exacta si es `PUBLIC`. Implementada en S2-03: `HIDDEN` por defecto, `APPROXIMATE` exige barrio y la base privada nunca es `PUBLIC`. **Mientras los barrios no tengan centro, una ubicación aproximada sale sin punto, solo con el barrio.** Solo se aceptan ciudades con `is_active`. El panel guarda lo mínimo: con `APPROXIMATE` solo envía el barrio y con `HIDDEN` solo la ciudad, así que ocultar una ubicación borra la dirección y el punto anteriores.
 
 **`service_coverage_areas`** [T]
 

@@ -8,7 +8,11 @@ const OWNED = '01900000-0000-7000-8000-000000000001';
 const MANAGED = '01900000-0000-7000-8000-000000000002';
 const FOREIGN = '01900000-0000-7000-8000-000000000003';
 
-const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN') => ({
+const WORKED = '01900000-0000-7000-8000-000000000004';
+const BUSINESS = '01900000-0000-7000-8000-000000000005';
+const BRANCH = '01900000-0000-7000-8000-000000000006';
+
+const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN' | 'EMPLOYEE') => ({
   id,
   name,
   role,
@@ -19,6 +23,38 @@ const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN') => ({
 });
 const owned = organization(OWNED, 'Organización propia', 'OWNER');
 const managed = organization(MANAGED, 'Organización administrada', 'ADMIN');
+const worked = organization(WORKED, 'Organización donde trabajo', 'EMPLOYEE');
+const business = {
+  id: BUSINESS,
+  name: 'Negocio de prueba',
+  slug: 'negocio-de-prueba',
+  status: 'DRAFT',
+  description: null,
+  whatsappPhone: null,
+  publicPhone: null,
+  primaryCategoryId: 'cat1',
+  otherCategoryIds: [],
+  branches: [
+    {
+      id: BRANCH,
+      name: 'Sede de prueba',
+      phone: null,
+      whatsappPhone: null,
+      openingHours: { mon: [{ open: '08:00', close: '12:00' }] },
+      isPrimary: true,
+      status: 'ACTIVE',
+      location: {
+        cityId: OWNED,
+        neighborhoodId: 'n1',
+        address: null,
+        addressNotes: null,
+        position: null,
+        visibility: 'APPROXIMATE',
+      },
+    },
+  ],
+  privateBase: null,
+};
 const member = (id: string, fullName: string, role: string) => ({
   id,
   userId: id,
@@ -59,6 +95,25 @@ beforeAll(async () => {
         notificationAddress: 'Dirección de prueba 1',
         notificationCity: { id: OWNED, name: 'Neiva', department: 'Huila' },
         phone: '+573000000000',
+      },
+      [`v1/orgs/${WORKED}`]: worked,
+      [`v1/orgs/${OWNED}/businesses`]: { items: [business] },
+      [`v1/orgs/${OWNED}/businesses/${BUSINESS}`]: business,
+      [`v1/orgs/${WORKED}/businesses`]: { items: [business] },
+      [`v1/orgs/${WORKED}/businesses/${BUSINESS}`]: business,
+      'v1/public/categories': {
+        items: [
+          {
+            id: 'cat1',
+            parentId: null,
+            name: 'Ferreterías',
+            slug: 'f',
+            allowedListingTypes: ['PRODUCT'],
+          },
+        ],
+      },
+      'v1/public/cities/neiva/neighborhoods': {
+        items: [{ id: 'n1', name: 'Altico', slug: 'altico', zone: 'Comuna 4' }],
       },
       'v1/public/cities': {
         items: [
@@ -154,5 +209,43 @@ describe('organización activa', () => {
     expect(body).toContain('Rol de Persona de prueba');
     expect(body).not.toContain('Rol de Dueña');
     expect(body).not.toContain('<option value="OWNER"');
+  });
+});
+
+describe('negocios', () => {
+  const url = (org: string, path = '') => `/panel/${org}/negocios/${BUSINESS}${path}`;
+
+  it('muestra el negocio, su barrio y lo que falta para publicar', async () => {
+    expect((await get(`/panel/${OWNED}/negocios`)).body).toContain('Negocio de prueba');
+    const { body } = await get(url(OWNED));
+    for (const text of ['Ferreterías', 'Altico', 'Lunes', '8:00–12:00', 'El número de WhatsApp']) {
+      expect(body).toContain(text);
+    }
+    expect(body).toContain('Archivar negocio');
+  });
+
+  it.each(['/editar', '/sucursales/nueva', `/sucursales/${BRANCH}`, '/sin-local'])(
+    'un empleado consulta, pero no puede abrir %s',
+    async (path) => {
+      expect((await get(url(OWNED, path))).body).toContain('<form');
+      const { body } = await get(url(WORKED, path));
+      expect(body).toContain('Solo los propietarios y administradores');
+      expect(body).not.toContain('<form');
+      const detail = await get(url(WORKED));
+      expect(detail.body).toContain('Negocio de prueba');
+      expect(detail.body).not.toContain(path);
+      expect(detail.body).not.toContain('Archivar negocio');
+    },
+  );
+
+  it('responde 404 ante un negocio o una sucursal que no son de la organización', async () => {
+    for (const path of [
+      `/panel/${OWNED}/negocios/${FOREIGN}`,
+      url(OWNED, `/sucursales/${FOREIGN}`),
+    ]) {
+      const { response, body } = await get(path);
+      expect(response.status, path).toBe(404);
+      expect(body).toContain('No encontramos lo que buscas');
+    }
   });
 });
