@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { openingHoursSchema } from './businesses.js';
 import { AVAILABILITIES, PRICE_TYPES, PRICING_MODELS, PRODUCT_UNITS } from './listings.js';
 import { imageSchema } from './media.js';
+import { positionSchema } from './position.js';
 import { LISTING_TYPES } from './statuses.js';
 
 /** Lo que ve cualquier visitante. Sale solo de las vistas `pub`. */
@@ -16,6 +17,8 @@ const publicLocationSchema = z.object({
   neighborhood: z.string().nullable(),
   address: z.string().nullable(),
   addressNotes: z.string().nullable(),
+  /** Solo si es pública, para «Cómo llegar». */
+  position: positionSchema.nullable(),
 });
 
 export const publicBusinessSchema = z.object({
@@ -26,6 +29,7 @@ export const publicBusinessSchema = z.object({
   /** La plataforma comprobó identidad y contacto. No certifica calidad. */
   verified: z.boolean(),
   publicPhone: z.string().nullable(),
+  whatsappPhone: z.string().nullable(),
   city: linkSchema.nullable(),
   /** La principal primero. */
   categories: z.array(linkSchema),
@@ -33,6 +37,8 @@ export const publicBusinessSchema = z.object({
     z.object({
       name: z.string(),
       phone: z.string().nullable(),
+      /** Sustituye al del negocio. */
+      whatsappPhone: z.string().nullable(),
       openingHours: openingHoursSchema.nullable(),
       location: publicLocationSchema.nullable(),
     }),

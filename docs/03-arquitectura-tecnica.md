@@ -395,7 +395,7 @@ Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-p
 
 - La distancia es hasta la sede pública más cercana. **No indica existencias en esa sede:** precio y disponibilidad son generales por negocio.
 - El negocio ubica su punto manualmente: el MVP **no necesita geocodificación**.
-- «Cómo llegar» abre un enlace externo a la aplicación de mapas.
+- «Cómo llegar» abre un enlace externo a la aplicación de mapas. Solo aparece en sedes públicas: es el único caso en que la API pública entrega el punto.
 - Coordenadas en `geography(Point, 4326)` con índice GiST. Se usa `ST_DWithin` para el radio y `<->` para ordenar.
 - Si el usuario niega la ubicación, se usa el centro del barrio elegido. La ubicación exacta no se guarda en la analítica.
 
@@ -468,10 +468,10 @@ La tarea se inserta en la **misma transacción** que el cambio de negocio. El wo
 
 Eventos en tablas propias. **No se incorpora PostHog** en el MVP: los indicadores aprobados se obtienen con SQL.
 
-- La visita se representa con un hash que cambia a diario; permite descartar repeticiones, no seguir personas.
+- La visita se representa con un hash que cambia a diario; permite descartar repeticiones, no seguir personas. Su clave se deriva de `AUTH_ENCRYPTION_KEY` (HKDF), sin otro secreto por ambiente.
 - Antes de guardar una búsqueda se eliminan correos y números de teléfono.
 - Se guarda barrio, no coordenadas. No se guarda IP ni usuario.
-- Retención propuesta: 90 días de detalle y totales diarios sin límite.
+- Retención propuesta: 90 días de detalle y totales diarios sin límite. **Pendiente:** la tarea de borrado aún no existe; debe estar lista antes de los 90 días de uso real.
 - Se excluyen robots conocidos y miembros del propio negocio.
 
 ## 14. Logging y monitoreo

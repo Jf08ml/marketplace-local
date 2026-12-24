@@ -10,7 +10,7 @@ import { describePrice, describeVisitFee, formatDate } from '@/features/listings
 import { Breadcrumbs } from '@/features/marketplace/breadcrumbs';
 import { Gallery } from '@/features/marketplace/gallery';
 import { loadListing } from '@/features/marketplace/load-public';
-import { WhereItServes } from '@/features/marketplace/public-business';
+import { WhatsappButton, WhereItServes } from '@/features/marketplace/public-business';
 import { VerifiedBadge, VerifiedNote } from '@/features/marketplace/verified-badge';
 import { excerpt, publicMetadata } from '@/lib/site';
 
@@ -86,6 +86,8 @@ export default async function ListingPage({ params }: Props) {
         )}
       </div>
 
+      <WhatsappButton business={business} listing={listing} />
+
       <Card>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Fact label="Categoría">{category.name}</Fact>
@@ -119,7 +121,7 @@ export default async function ListingPage({ params }: Props) {
         </h2>
         {business.verified && <VerifiedNote />}
       </section>
-      <WhereItServes business={business} />
+      <WhereItServes business={business} listing={listing} />
     </div>
   );
 }

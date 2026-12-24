@@ -204,6 +204,20 @@
       "when": 1798063066542,
       "tag": "0028_search_access",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798131032856,
+      "tag": "0029_contact_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798131037302,
+      "tag": "0030_contact_access",
+      "breakpoints": true
     }
   ]
 }

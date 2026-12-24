@@ -26,12 +26,14 @@ const business: PublicBusiness = {
   logo: photo('logo'),
   verified: true,
   publicPhone: '+576088000000',
+  whatsappPhone: '+573001112233',
   city: { name: 'Neiva', slug: 'neiva' },
   categories: [{ name: 'Ferretería', slug: 'ferreteria' }],
   branches: [
     {
       name: 'Sede centro',
       phone: null,
+      whatsappPhone: '+573004445566',
       openingHours: { mon: [{ open: '08:00', close: '12:00' }] },
       location: {
         visibility: 'PUBLIC',
@@ -39,11 +41,13 @@ const business: PublicBusiness = {
         neighborhood: 'Altico',
         address: 'Calle de prueba 1',
         addressNotes: null,
+        position: { latitude: 2.92735, longitude: -75.28942 },
       },
     },
     {
       name: 'Sede sur',
       phone: null,
+      whatsappPhone: null,
       openingHours: null,
       location: {
         visibility: 'APPROXIMATE',
@@ -51,9 +55,16 @@ const business: PublicBusiness = {
         neighborhood: 'Canaima',
         address: null,
         addressNotes: null,
+        position: null,
       },
     },
-    { name: 'Sede reservada', phone: null, openingHours: null, location: null },
+    {
+      name: 'Sede reservada',
+      phone: null,
+      whatsappPhone: null,
+      openingHours: null,
+      location: null,
+    },
   ],
   privateBase: null,
   serviceProfile: null,
@@ -303,6 +314,20 @@ describe('contenido', () => {
     expect(body).not.toContain('<b>para</b>');
     expect(textOf(body)).toContain('Una parte de Neiva. Pregunta si llega a tu barrio.');
     expect(body).toContain('href="tel:+576088000000"');
+  });
+
+  it('el contacto funciona sin JavaScript y lleva el nombre de la publicación (CA-02)', async () => {
+    const listing = await get(`/p/${product.slug}`);
+    const links = [...listing.body.matchAll(/href="(https:\/\/wa\.me[^"]+)"/g)].map(
+      ([, href]) => new URL(href!.replaceAll('&amp;', '&')),
+    );
+    expect(links.map(({ pathname }) => pathname)).toEqual(['/573001112233', '/573004445566']);
+    for (const link of links) expect(link.searchParams.get('text')).toContain(product.title);
+    // Solo la sede pública tiene ruta.
+    expect(listing.body.match(/maps\/dir\/[^"]*destination=2\.92735%2C-75\.28942"/g)).toHaveLength(
+      1,
+    );
+    expect((await get(`/negocio/${business.slug}`)).body).toContain('https://wa.me/573001112233');
   });
 
   it('la categoría enlaza a la siguiente página y a sus hijas', async () => {

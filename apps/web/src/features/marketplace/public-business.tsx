@@ -1,8 +1,11 @@
 import type { PublicBusiness } from '@marketplace/contracts';
+import { buttonClass } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Fact } from '@/components/ui/fact';
 import { describeDay } from '@/features/businesses/hours';
 import { DAYS } from '@/features/businesses/labels';
+import { directionsLink, whatsappLink } from './contact';
+import { ContactLink } from './contact-link';
 
 type Location = NonNullable<PublicBusiness['privateBase']>;
 type Hours = PublicBusiness['branches'][number]['openingHours'];
@@ -35,20 +38,45 @@ function WeekHours({ hours }: { hours: NonNullable<Hours> }) {
   );
 }
 
-const PhoneLink = ({ phone }: { phone: string }) => (
-  <a href={`tel:${phone}`} className="inline-block py-1 text-brand-700 underline">
+/** La publicación desde la que se contacta, si la hay. */
+type Origin = { slug: string; title: string };
+type Source = { business: PublicBusiness; listing?: Origin; branch?: string };
+
+const PhoneLink = ({ phone, business, listing, branch }: Source & { phone: string }) => (
+  <ContactLink
+    href={`tel:${phone}`}
+    contact={{ channel: 'PHONE', business: business.slug, listing: listing?.slug, branch }}
+    className="inline-block py-1 text-brand-700 underline"
+  >
     {phone}
-  </a>
+  </ContactLink>
 );
 
+/** Botón principal de contacto. Con `branch`, el número propio de esa sede. */
+export function WhatsappButton({ business, listing, branch }: Source) {
+  const phone = branch
+    ? business.branches.find(({ name }) => name === branch)?.whatsappPhone
+    : business.whatsappPhone;
+  if (!phone) return null;
+  return (
+    <ContactLink
+      href={whatsappLink(phone, listing?.title)}
+      contact={{ channel: 'WHATSAPP', business: business.slug, listing: listing?.slug, branch }}
+      className={buttonClass(branch ? { variant: 'secondary' } : { size: 'lg', block: true })}
+    >
+      {branch ? 'WhatsApp de esta sede' : 'Escribir por WhatsApp'}
+    </ContactLink>
+  );
+}
+
 /** Sedes, cobertura y teléfono. Nada aquí dice qué hay en cada sede (CA-09). */
-export function WhereItServes({ business }: { business: PublicBusiness }) {
+export function WhereItServes({ business, listing }: Omit<Source, 'branch'>) {
   const { branches, privateBase, coverage, publicPhone } = business;
   if (!branches.length && !privateBase && !coverage && !publicPhone) return null;
   return (
     <section className="grid gap-3">
       <h2 className="text-lg font-bold">Dónde atiende</h2>
-      {branches.map(({ name, phone, openingHours, location }, index) => (
+      {branches.map(({ name, phone, whatsappPhone, openingHours, location }, index) => (
         <Card key={index} className="grid gap-4">
           <h3 className="font-semibold break-words">{name}</h3>
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -62,10 +90,28 @@ export function WhereItServes({ business }: { business: PublicBusiness }) {
             )}
             {phone && (
               <Fact label="Teléfono">
-                <PhoneLink phone={phone} />
+                <PhoneLink phone={phone} business={business} listing={listing} branch={name} />
               </Fact>
             )}
           </dl>
+          {(location?.position || whatsappPhone) && (
+            <div className="flex flex-wrap gap-2">
+              {location?.position && (
+                <a
+                  href={directionsLink(location.position)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Cómo llegar a ${name}`}
+                  className={buttonClass({ variant: 'secondary' })}
+                >
+                  Cómo llegar
+                </a>
+              )}
+              {whatsappPhone && (
+                <WhatsappButton business={business} listing={listing} branch={name} />
+              )}
+            </div>
+          )}
         </Card>
       ))}
       {(privateBase || coverage || publicPhone) && (
@@ -79,7 +125,7 @@ export function WhereItServes({ business }: { business: PublicBusiness }) {
             )}
             {publicPhone && (
               <Fact label="Teléfono del negocio">
-                <PhoneLink phone={publicPhone} />
+                <PhoneLink phone={publicPhone} business={business} listing={listing} />
               </Fact>
             )}
           </dl>

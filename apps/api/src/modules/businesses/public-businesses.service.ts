@@ -12,7 +12,9 @@ const link = (table: string) =>
 /** `l` es una fila de `pub.business_locations`, que ya excluye las ocultas. */
 const location = sql`
   select json_build_object('visibility', l.visibility, 'city', c.name, 'neighborhood', n.name,
-    'address', l.address, 'addressNotes', l.address_notes)
+    'address', l.address, 'addressNotes', l.address_notes,
+    'position', case when l.visibility = 'PUBLIC' then json_build_object(
+      'latitude', st_y(l.position::geometry), 'longitude', st_x(l.position::geometry)) end)
   from pub.business_locations l
   join pub.cities c on c.id = l.city_id
   left join pub.neighborhoods n on n.id = l.neighborhood_id
@@ -26,7 +28,7 @@ export class PublicBusinessesService {
   async find(tx: Transaction, slug: string): Promise<PublicBusiness | null> {
     const { rows } = await tx.execute<Row & Record<string, unknown>>(sql`
       select b.slug, b.name, b.description, b.logo, b.is_verified as "verified",
-        b.public_phone as "publicPhone",
+        b.public_phone as "publicPhone", b.whatsapp_phone as "whatsappPhone",
         (select ${link('c')} from pub.business_cities bc join pub.cities c on c.id = bc.city_id
          where bc.business_id = b.id and c.is_active order by c.name limit 1) as "city",
         (select coalesce(json_agg(${link('c')} order by bc.is_primary desc, c.sort_order, c.name),
@@ -34,7 +36,7 @@ export class PublicBusinessesService {
          from pub.business_categories bc join pub.categories c on c.id = bc.category_id
          where bc.business_id = b.id) as "categories",
         (select coalesce(json_agg(json_build_object('name', r.name, 'phone', r.phone,
-             'openingHours', r.opening_hours, 'location', (${location} and l.branch_id = r.id))
+             'whatsappPhone', r.whatsapp_phone, 'openingHours', r.opening_hours, 'location', (${location} and l.branch_id = r.id))
            order by r.is_primary desc, r.name, r.id), '[]')
          from pub.branches r where r.business_id = b.id) as "branches",
         (${location} and l.branch_id is null) as "privateBase",

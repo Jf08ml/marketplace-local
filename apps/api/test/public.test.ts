@@ -205,7 +205,6 @@ describe('una publicación', () => {
       INTERNAL,
       'Motivo interno',
       'nombre-privado',
-      '-75.28',
       org,
       business.id,
       saved.id,
@@ -272,7 +271,7 @@ describe('un negocio', () => {
       'update businesses set logo_media_id = $2, verified_at = now() where id = $1',
       [business.id, await image('READY', 'BUSINESS_LOGO')],
     );
-    const { json, text } = await get<PublicBusiness>(`businesses/${business.slug}`);
+    const { json } = await get<PublicBusiness>(`businesses/${business.slug}`);
     expect(publicBusinessSchema.safeParse(json).error).toBeUndefined();
     expect(json).toMatchObject({
       verified: true,
@@ -288,8 +287,10 @@ describe('un negocio', () => {
       neighborhood: 'Altico',
       address: SECRET,
       addressNotes: 'Nota reservada',
+      position: { latitude: 2.92735, longitude: -75.28942 },
     });
-    expect(text).not.toContain('-75.28');
+    expect(json).toMatchObject({ whatsappPhone: '+573001112233' });
+    expect(json.branches[0]!.whatsappPhone).toBeNull();
   });
 
   it('una sede aproximada da solo el barrio y una oculta, nada (CA-08)', async () => {
@@ -304,7 +305,10 @@ describe('un negocio', () => {
     }
     const { json } = await get<PublicBusiness>(`businesses/${business.slug}`);
     expect(json.branches).toMatchObject([
-      { name: 'Cerca', location: { neighborhood: 'Altico', address: null, addressNotes: null } },
+      {
+        name: 'Cerca',
+        location: { neighborhood: 'Altico', address: null, addressNotes: null, position: null },
+      },
       { name: 'Oculta', location: null },
     ]);
   });

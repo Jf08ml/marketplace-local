@@ -3,7 +3,11 @@ import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/features/marketplace/breadcrumbs';
 import { ListingGrid } from '@/features/marketplace/listing-grid';
 import { loadBusiness, loadListings, readCursor } from '@/features/marketplace/load-public';
-import { ServiceProfile, WhereItServes } from '@/features/marketplace/public-business';
+import {
+  ServiceProfile,
+  WhatsappButton,
+  WhereItServes,
+} from '@/features/marketplace/public-business';
 import { VerifiedBadge, VerifiedNote } from '@/features/marketplace/verified-badge';
 import { excerpt, publicMetadata } from '@/lib/site';
 
@@ -66,6 +70,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
         <p className="text-sm text-muted">{categories.map(({ name }) => name).join(' · ')}</p>
       )}
 
+      <WhatsappButton business={business} />
       <WhereItServes business={business} />
       <ServiceProfile business={business} />
 

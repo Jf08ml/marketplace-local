@@ -198,6 +198,9 @@ Las horas reales no se registraron, así que no se puede calcular el desvío. Pa
 | S4-10 | Reserva | | 7 | |
 | | **Total** | | **80** | |
 
+**Avance:**
+- **S4-02, terminada en local el 24 de diciembre de 2026:** botón de WhatsApp con el nombre de la publicación, número propio por sede, «Cómo llegar» en las sedes públicas y registro de clics de WhatsApp y teléfono en `contact_events` (CA-02). El negocio verá sus totales con S4-12. Falta la tarea que borra el detalle a los 90 días y medir en staging que se registra al menos el 95% de los clics.
+
 **Entregables:** importación de extremo a extremo, mapa y panel de búsquedas.
 **Terminado cuando:** se cumplen CA-02, CA-03 y CA-10. CA-03 se prueba con al menos dos listados reales, uno con códigos y otro sin ellos.
 **Decisión:** con el tiempo real por negocio se ajusta la meta de incorporación.

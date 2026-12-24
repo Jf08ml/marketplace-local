@@ -6,6 +6,7 @@ import { ProblemFilter } from './common/problem.filter.js';
 import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
+import { AnalyticsModule } from './modules/analytics/index.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BusinessesModule } from './modules/businesses/businesses.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
@@ -56,6 +57,7 @@ import { TerritoryModule } from './modules/territory/territory.module.js';
     BusinessesModule,
     ModerationModule,
     SearchModule,
+    AnalyticsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
 })

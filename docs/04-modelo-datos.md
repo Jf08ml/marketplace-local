@@ -512,7 +512,7 @@ Estas tablas no guardan usuario, IP ni coordenadas, excepto `listing_favorites`,
 | `search_results` | search_event_id FK CASCADE, listing_id FK, position smallint, clicked_at? | PK `(search_event_id, listing_id)`; máximo 20 filas |
 | `listing_views` [T] | listing_id FK, business_id FK, visitor_hash, source (`SEARCH`, `CATEGORY`, `BUSINESS`, `EXTERNAL`) | `UNIQUE (listing_id, visitor_hash)` |
 | `business_profile_views` [T] | business_id FK, visitor_hash, source | `UNIQUE (business_id, visitor_hash)` |
-| `contact_events` [T] | business_id FK, branch_id FK?, listing_id FK?, search_event_id FK?, channel (`WHATSAPP`, `PHONE`), visitor_hash | `(business_id, created_at)` |
+| `contact_events` [T] | business_id FK, branch_id FK?, listing_id FK?, search_event_id FK? (con S4-05), channel (`WHATSAPP`, `PHONE`), visitor_hash | `(business_id, created_at)` |
 | `listing_favorites` (P2) | user_id FK, listing_id FK | PK compuesta |
 | `business_daily_metrics` [T] | business_id FK, date, profile_views, listing_views, contacts, requests, quotes: integer | PK `(business_id, date)` |
 

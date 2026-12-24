@@ -196,8 +196,6 @@ describe('recorrido del comercio', () => {
       business: { name: 'Ferretería de prueba', verified: true },
     });
 
-    expect(JSON.stringify(shown)).not.toContain('75.28');
-
     await ok(cookie, 'POST', `${path}/listings/${id}/pause`, {});
     expect(await find('hidrolavadora'), 'pausada').toEqual([]);
     expect((await api('', 'GET', `v1/public/listings/${slug}`)).status).toBe(404);
