@@ -47,8 +47,14 @@ describe('secretos', () => {
   it('cifra y detecta alteraciones', () => {
     const sealed = encrypt('JBSWY3DPEHPK3PXP', key);
     expect(decrypt(sealed, key)).toBe('JBSWY3DPEHPK3PXP');
-    const tampered = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'BB' : 'AA');
-    expect(() => decrypt(tampered, key)).toThrow();
+    // Cambia un bit de cada parte. Cambiar letras no basta: las últimas pueden dar los mismos bytes.
+    const parts = sealed.split('.');
+    for (const index of [1, 2, 3]) {
+      const bytes = Buffer.from(parts[index]!, 'base64url');
+      bytes[bytes.length - 1]! ^= 1;
+      const tampered = parts.with(index, bytes.toString('base64url')).join('.');
+      expect(() => decrypt(tampered, key)).toThrow();
+    }
     expect(() => decrypt(sealed, randomBytes(32))).toThrow();
   });
 
