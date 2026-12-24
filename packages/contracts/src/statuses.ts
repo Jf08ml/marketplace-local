@@ -49,6 +49,27 @@ export const MEDIA_PURPOSES = [
 ] as const;
 export const MEDIA_STATUSES = ['PENDING_UPLOAD', 'PROCESSING', 'READY', 'REJECTED'] as const;
 export const MEDIA_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
+export const IMPORT_FORMATS = ['CSV', 'XLSX'] as const;
+export const IMPORT_STATUSES = [
+  'UPLOADED',
+  'VALIDATING',
+  'READY',
+  'IMPORTING',
+  'COMPLETED',
+  'COMPLETED_WITH_ERRORS',
+  'FAILED',
+  'CANCELLED',
+] as const;
+export const IMPORT_ROW_STATUSES = [
+  'PENDING',
+  'VALID',
+  'INVALID',
+  'IMPORTED',
+  'FAILED',
+  'SKIPPED',
+] as const;
+export const IMPORT_OPERATIONS = ['CREATE', 'UPDATE'] as const;
+export const IMPORT_SKIP_REASONS = ['POSSIBLE_DUPLICATE', 'ARCHIVED_LISTING'] as const;
 export const REPORT_TARGETS = ['LISTING', 'BUSINESS'] as const;
 export const REPORT_REASONS = [
   'FALSE_INFO',

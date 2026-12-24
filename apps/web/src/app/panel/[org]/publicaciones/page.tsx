@@ -65,8 +65,13 @@ export default async function ListingsPage({
         que están en revisión.
       </p>
       {businesses.length > 0 ? (
-        <div>
+        <div className="flex flex-wrap gap-3">
           <ButtonLink href={`${base}/nueva`}>Crear publicación</ButtonLink>
+          {organization.permissions.includes('imports.run') && (
+            <ButtonLink href={`${base}/importar`} variant="secondary">
+              Importar productos
+            </ButtonLink>
+          )}
         </div>
       ) : (
         <p>

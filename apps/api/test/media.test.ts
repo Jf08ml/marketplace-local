@@ -276,7 +276,7 @@ it('sin almacenamiento explica que todavía no está disponible', async () => {
   const { status, json } = await requestUpload(ana, orgA);
   spy.mockRestore();
   expect(status).toBe(503);
-  expect(json).toMatchObject({ detail: 'Subir imágenes todavía no está disponible.' });
+  expect(json).toMatchObject({ detail: 'Subir archivos todavía no está disponible.' });
 });
 
 describe('aislamiento', () => {

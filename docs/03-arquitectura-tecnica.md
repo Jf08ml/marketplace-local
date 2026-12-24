@@ -117,7 +117,10 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `POST /v1/orgs/:orgId/listings` · `PUT .../:id` | `listings.edit` | Crear y editar, con su oferta (S3-01) |
 | `PUT .../listings/:id/images` · `POST .../:id/confirm` | `listings.edit` | Fotos en orden y confirmar que la oferta sigue vigente (S3-01) |
 | `POST /v1/orgs/:orgId/listings/:id/publish` · `/pause` · `/archive` | `listings.publish` | Cambiar estado (S3-01) |
-| `POST /v1/orgs/:orgId/imports` · `/:id/confirm` | `imports.run` | Importar |
+| `GET` · `POST /v1/orgs/:orgId/imports` · `GET .../:id` · `/:id/rows` | `imports.run` | Importaciones recientes, crear desde un archivo ya subido, vista previa y sus filas, 50 por página (S4-03) |
+| `POST /v1/orgs/:orgId/imports/:id/cancel` | `imports.run` | Descartar la vista previa (S4-03) |
+| `GET /v1/orgs/:orgId/imports/template.xlsx` · `/template.csv` | `imports.run` | Plantillas (S4-03) |
+| `POST /v1/orgs/:orgId/imports/:id/confirm` | `imports.run` | Importar (S4-04) |
 | `POST /v1/orgs/:orgId/requests/:id/quotes` | `quotes.manage` | Cotizar |
 | `POST /v1/orgs/:id/media/uploads` · `/media/:id/complete` · `GET /media/:id` | Miembro con el permiso del propósito | Obtener subida firmada, avisar que terminó y consultar el estado (S2-06). La de consumidores llega con las solicitudes |
 | `PUT` · `DELETE /v1/orgs/:id/businesses/:id/logo` | `business.manage` | Asociar o quitar el logo |
@@ -428,8 +431,10 @@ Los sinónimos se aplican al buscar, no al indexar: se corrigen desde `/admin` s
 ## 11. Importación masiva
 
 - CSV y XLSX procesados por el worker; la API solo recibe el archivo.
-- Librerías candidatas: `csv-parse` y `read-excel-file`. **No usar `xlsx` desde npm:** sus correcciones de [contaminación de prototipos](https://nvd.nist.gov/vuln/detail/cve-2023-30533) y [denegación de servicio](https://nvd.nist.gov/vuln/detail/CVE-2024-22363) no se publicaron en ese registro.
-- Límites: 5 MB, 2.000 filas, 30 columnas, tamaño descomprimido máximo y tiempo máximo. No se ejecutan fórmulas ni macros.
+- CSV con `csv-parse`. XLSX con un lector propio y mínimo sobre `fflate` (descomprimir) y `saxes` (XML): se descartó `read-excel-file` porque no documenta un límite de tamaño descomprimido. **No usar `xlsx` desde npm:** sus correcciones de [contaminación de prototipos](https://nvd.nist.gov/vuln/detail/cve-2023-30533) y [denegación de servicio](https://nvd.nist.gov/vuln/detail/CVE-2024-22363) no se publicaron en ese registro.
+- Límites: 5 MB, 2.000 filas, 30 columnas, 25 MB descomprimidos, 8 millones de caracteres en total y 5 minutos por tarea. No se ejecutan fórmulas ni macros: de una fórmula se toma su último resultado guardado. El formato sale del contenido, no del nombre.
+- Solo productos. La plantilla trae `codigo`, `nombre`, `descripcion`, `categoria`, `marca`, `referencia`, `tipo_precio`, `precio`, `unidad` y `disponibilidad`; la de Excel añade listas desplegables y una hoja con instrucciones y categorías. Se aceptan pocos títulos parecidos, sin adivinar los ambiguos. Hace falta `nombre` o `codigo`; un producto nuevo exige nombre y categoría.
+- Las columnas no reconocidas se muestran por su título y no se guardan sus datos: pueden ser costos o proveedores. El archivo se borra del almacenamiento al terminar de leerlo.
 - Detectar separador `,` o `;` y codificación UTF-8 o Windows-1252, comunes en Excel en español.
 - Validar primero e importar después, por bloques de 100 filas.
 - Una sola importación en ejecución por negocio.
@@ -448,7 +453,7 @@ Hay dos problemas distintos: **reintentar** la misma importación y **volver a s
 
 - El código se guarda como texto, sin espacios en los extremos y sin distinguir mayúsculas. `00123` y `123` son distintos; si Excel entregó un número, se advierte que pudo perder ceros.
 - Una celda vacía no borra el valor existente. Actualizar no cambia el estado de la publicación; una archivada se omite con aviso.
-- Para filas sin código se calcula `content_fingerprint` con título, marca, referencia y unidad normalizados. No incluye precio ni disponibilidad, porque cambian.
+- Para detectar repetidos se calcula `content_fingerprint` con título, marca, referencia y unidad normalizados. No incluye precio ni disponibilidad, porque cambian.
 - La huella **solo detecta posibles duplicados; no es identidad**. Dos productos distintos podrían coincidir y uno renombrado parecería nuevo.
 - El usuario elige `SKIP_DUPLICATES` (predeterminado) o `CREATE_ALL`. Con la segunda, subir de nuevo el archivo sí puede duplicar y se advierte antes de confirmar.
 - Si se añade un código a un producto cargado antes sin él, la coincidencia se trata como posible duplicado: por defecto se omite y se pide poner el código en la publicación existente. No se vinculan automáticamente.

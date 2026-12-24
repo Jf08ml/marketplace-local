@@ -3,7 +3,7 @@ import {
   IMAGE_SIZES,
   MAX_IMAGE_BYTES,
   type ImageSize,
-  type MediaPurpose,
+  type ImagePurpose,
 } from '@marketplace/contracts';
 import { eq, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
@@ -52,7 +52,7 @@ export class MediaProcessor implements OnModuleInit {
     if (media.status === 'PROCESSING') {
       const input = await this.storage.readPrivate(media.storageKey, MAX_IMAGE_BYTES);
       const image =
-        input instanceof Buffer ? await processImage(input, media.purpose as MediaPurpose) : null;
+        input instanceof Buffer ? await processImage(input, media.purpose as ImagePurpose) : null;
       const variants = variantKeys(media.id);
       if (image) {
         for (const size of IMAGE_SIZES) {

@@ -28,7 +28,7 @@ export class MediaService {
 
   async createUpload(actor: Actor, input: CreateUploadInput): Promise<Upload> {
     if (!this.storage.configured) {
-      throw new ServiceUnavailableException('Subir imágenes todavía no está disponible.');
+      throw new ServiceUnavailableException('Subir archivos todavía no está disponible.');
     }
     this.limiter.consume([{ key: `media:create:${actor.userId}`, limit: 200, windowMs: HOUR }]);
     const media = await this.run(actor, async (tx) => {

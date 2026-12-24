@@ -348,7 +348,6 @@ Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger i
 | category_id | uuid FK | Activa y compatible con el tipo |
 | product_id | uuid? FK | Solo si es `PRODUCT` |
 | external_ref | text? | Código del comercio. Índice único `(business_id, upper(btrim(external_ref)))` si existe |
-| content_fingerprint | text? | SHA-256 de título, marca, referencia y unidad normalizados. **No es único**: solo advierte duplicados |
 | source_import_row_id | uuid? FK | `UNIQUE`; `ON DELETE SET NULL`. Impide crear dos veces en un reintento |
 | title | text | 5–140 |
 | slug | text | `UNIQUE` |
@@ -360,7 +359,7 @@ Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger i
 | published_at | timestamptz? | |
 | last_confirmed_at | timestamptz? | Última vez que el negocio confirmó los datos |
 
-Índices: `(organization_id, status, updated_at DESC)`, `(business_id, status)`, `(business_id, content_fingerprint)`, `(category_id) WHERE status = 'PUBLISHED'`, `(product_id) WHERE product_id IS NOT NULL`.
+Índices: `(organization_id, status, updated_at DESC)`, `(business_id, status)`, `(category_id) WHERE status = 'PUBLISHED'`, `(product_id) WHERE product_id IS NOT NULL`.
 
 **`listing_images`** [T]: listing_id FK (CASCADE), media_id FK, position smallint, alt_text text?. `UNIQUE (listing_id, position)`; máximo 8. La posición 0 es la portada.
 
@@ -391,7 +390,7 @@ Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger i
 | visit_fee_amount | numeric(14,2)? | `>= 0`; nulo = no informado |
 | currency | char(3) | |
 
-Estas cuatro tablas se implementaron en S3-01 (migraciones `0022` y `0023`). Los precios se aceptan solo en pesos enteros. La categoría de un servicio sale de su tipo de servicio, y el tipo de publicación no cambia después de crearla. Se añadirán con la función que las use: `product_id` (P2), `content_fingerprint` y `source_import_row_id` (importación), `attributes` y `alt_text`; mientras tanto, el texto alternativo de las fotos es el título.
+Estas cuatro tablas se implementaron en S3-01 (migraciones `0022` y `0023`). Los precios se aceptan solo en pesos enteros. La categoría de un servicio sale de su tipo de servicio, y el tipo de publicación no cambia después de crearla. Se añadirán con la función que las use: `product_id` (P2), `source_import_row_id` (S4-04), `attributes` y `alt_text`; mientras tanto, el texto alternativo de las fotos es el título.
 
 **`inventory` e `inventory_movements`** — diseñadas, no creadas en el MVP
 
@@ -562,11 +561,13 @@ En S4-06 (migraciones `0033` y `0034`), `moderation_actions` admite también `OR
 | Campo | Tipo | Reglas |
 |---|---|---|
 | business_id | uuid FK | |
-| media_id | uuid FK | Archivo privado |
+| media_id | uuid? FK | Archivo privado, único. Queda nulo cuando se borra su registro |
+| file_name | text | Nombre original |
 | format | text | `CSV`, `XLSX` |
 | status | text | `UPLOADED`, `VALIDATING`, `READY`, `IMPORTING`, `COMPLETED`, `COMPLETED_WITH_ERRORS`, `FAILED`, `CANCELLED` |
 | file_sha256 | text | Advierte archivos repetidos |
-| column_mapping | jsonb | |
+| column_mapping | jsonb | Título que tenía cada columna reconocida |
+| ignored_columns | jsonb | Títulos no reconocidos |
 | total_rows, valid_rows, invalid_rows, imported_rows | integer | Por defecto 0 |
 | publish_on_import | boolean | Por defecto `false`; solo afecta a publicaciones nuevas |
 | unidentified_policy | text | `SKIP_DUPLICATES` (predeterminado) o `CREATE_ALL`. Decide las coincidencias que no se pueden identificar por código |
@@ -579,7 +580,9 @@ En S4-06 (migraciones `0033` y `0034`), `moderation_actions` admite también `OR
 
 **`import_errors`** [T]: import_job_id FK, import_job_row_id FK?, column_name text?, code text, message text, received_value text?. Índice `(import_job_id)`. Sin fila cuando el error es del archivo completo.
 
-Las filas originales se borran a los 90 días.
+La huella (`app.content_fingerprint`) es el SHA-256 de título, marca, referencia y unidad normalizados. No se guarda en `listings`: se calcula al comparar, así no puede quedar desactualizada.
+
+Implementadas en S4-03 (migraciones `0035` y `0036`), sin `imported_rows`, `publish_on_import`, `unidentified_policy` ni `confirmed_at`, que llegan con la confirmación (S4-04). El panel solo lee, con `imports.run`; el worker usa únicamente las funciones de su tarea. `app.clean_imports` cancela las vistas previas de más de 7 días, cierra como `FAILED` las que agotaron reintentos y borra filas y errores a los 90 días de terminar.
 
 ## 13. Tareas, avisos y auditoría
 
@@ -667,7 +670,7 @@ Al público, las reseñas llegan por una vista con las publicadas y sin identida
 
 | Tablas | `app_public` | `app_user` | `app_worker` | `app_platform` |
 |---|---|---|---|---|
-| `import_jobs`, `import_job_rows`, `import_errors` | ❌ | Lee org.; crear, confirmar y cancelar ƒ | Tarea | Lee; carga asistida ƒ |
+| `import_jobs`, `import_job_rows`, `import_errors` | ❌ | Lee org. con `imports.run`; crear, confirmar y cancelar ƒ | Tarea ƒ | Lee; carga asistida ƒ |
 | `listing_search_documents` | Vista filtrada | ❌ | Tarea | ❌ |
 | `jobs`, `job_failures` | ❌ | Encola ƒ | Toma, termina y falla ƒ; sin lectura | Lee |
 | `notification_deliveries` | ❌ | ❌ | ƒ para el aviso de la tarea | Lee |

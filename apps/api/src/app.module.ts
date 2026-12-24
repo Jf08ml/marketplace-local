@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { BusinessesModule } from './modules/businesses/businesses.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { ImportsModule } from './modules/imports/index.js';
 import { JobsModule } from './modules/jobs/index.js';
 import { MailModule } from './modules/mail/mailer.js';
 import { MediaModule } from './modules/media/index.js';
@@ -54,6 +55,7 @@ import { TerritoryModule } from './modules/territory/territory.module.js';
     TerritoryModule,
     CatalogModule,
     MediaModule,
+    ImportsModule,
     BusinessesModule,
     ModerationModule,
     SearchModule,

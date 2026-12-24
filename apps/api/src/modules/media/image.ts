@@ -1,8 +1,8 @@
-import { IMAGE_SIZES, type ImageSize, type MediaPurpose } from '@marketplace/contracts';
+import { IMAGE_SIZES, type ImageSize, type ImagePurpose } from '@marketplace/contracts';
 import sharp from 'sharp';
 
 /** Lado mayor de cada tamaño, en píxeles. No se agranda una imagen pequeña. */
-const SIDES: Record<MediaPurpose, Record<ImageSize, number>> = {
+const SIDES: Record<ImagePurpose, Record<ImageSize, number>> = {
   BUSINESS_LOGO: { small: 96, medium: 256, large: 512 },
   LISTING_IMAGE: { small: 320, medium: 800, large: 1600 },
 };
@@ -41,7 +41,7 @@ export interface ProcessedImage {
  */
 export async function processImage(
   input: Buffer,
-  purpose: MediaPurpose,
+  purpose: ImagePurpose,
 ): Promise<ProcessedImage | null> {
   const options = { limitInputPixels: MAX_IMAGE_PIXELS, failOn: 'error' } as const;
   const sides = SIDES[purpose];

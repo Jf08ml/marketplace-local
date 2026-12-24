@@ -15,6 +15,7 @@ const LISTING = '01900000-0000-7000-8000-000000000007';
 const ASSISTED = '01900000-0000-7000-8000-000000000008';
 const VERIFICATION = '01900000-0000-7000-8000-000000000009';
 const REPORT = '01900000-0000-7000-8000-000000000010';
+const IMPORT = '01900000-0000-7000-8000-000000000011';
 
 const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN' | 'EMPLOYEE') => ({
   id,
@@ -149,6 +150,46 @@ const history = {
   ],
 };
 
+const importJob = {
+  id: IMPORT,
+  businessId: BUSINESS,
+  fileName: 'listado-de-prueba.csv',
+  format: 'CSV',
+  status: 'READY',
+  totalRows: 3,
+  validRows: 2,
+  invalidRows: 1,
+  createdAt: '2026-12-20T15:00:00.000Z',
+  failureCode: null,
+  columns: [
+    { column: 'nombre', header: 'Producto' },
+    { column: 'precio', header: 'precio' },
+  ],
+  ignoredColumns: ['costo'],
+  toCreate: 1,
+  toUpdate: 0,
+  toSkip: 1,
+  notices: ['Aviso de prueba.'],
+  repeatedFile: false,
+};
+const importRow = {
+  rowNumber: 2,
+  status: 'VALID',
+  operation: 'CREATE',
+  skipReason: null,
+  listingId: null,
+  values: { nombre: 'Codo de prueba', precio: '900' },
+  errors: [],
+};
+const invalidRow = {
+  ...importRow,
+  rowNumber: 3,
+  status: 'INVALID',
+  operation: null,
+  values: { nombre: 'Tubo <malo>' },
+  errors: [{ column: 'precio', message: 'No es claro.', receivedValue: '1,5' }],
+};
+
 let api: Server;
 let web: Awaited<ReturnType<typeof startNext>>;
 let own: unknown[];
@@ -157,6 +198,7 @@ let received: object[];
 let assistedRole: string | null;
 let shown: object;
 let shownListing: object;
+let shownImport: object;
 let reviewed: object;
 let me: { platformAdmin: boolean; twoFactor: { enabled: boolean; verified: boolean } };
 
@@ -291,6 +333,16 @@ beforeAll(async () => {
           [`v1/orgs/${org}/listings/${LISTING}`, shownListing],
         ]),
       ),
+      [`v1/orgs/${OWNED}/imports`]: { items: [importJob] },
+      [`v1/orgs/${OWNED}/imports/${IMPORT}`]: shownImport,
+      [`v1/orgs/${OWNED}/imports/${IMPORT}/rows?`]: {
+        items: [importRow, { ...importRow, rowNumber: 4, skipReason: 'POSSIBLE_DUPLICATE' }],
+        nextCursor: 4,
+      },
+      [`v1/orgs/${OWNED}/imports/${IMPORT}/rows?group=INVALID`]: {
+        items: [invalidRow],
+        nextCursor: null,
+      },
       'v1/public/categories': {
         items: [
           {
@@ -340,6 +392,7 @@ beforeEach(() => {
   assistedRole = null;
   shown = business;
   shownListing = listing;
+  shownImport = importJob;
   reviewed = { ...listing, status: 'PENDING_REVIEW' };
   me = { platformAdmin: false, twoFactor: { enabled: false, verified: false } };
 });
@@ -436,6 +489,57 @@ describe('organización activa', () => {
     expect(body).not.toContain('Enviar invitación');
     expect(body).not.toContain('Guardar rol');
     expect(calls).not.toContain(`v1/orgs/${WORKED}/invitations`);
+  });
+});
+
+describe('importación', () => {
+  const page = (org: string, path = '') => `/panel/${org}/publicaciones/importar${path}`;
+
+  it('ofrece la plantilla, las categorías y las importaciones recientes', async () => {
+    expect((await get(`/panel/${OWNED}/publicaciones`)).body).toContain(page(OWNED));
+    const { body } = await get(page(OWNED));
+    expect(body).toContain(`/api/v1/orgs/${OWNED}/imports/template.xlsx`);
+    expect(body).toContain('Ferreterías');
+    expect(body).toContain('listado-de-prueba.csv');
+    expect(body).toContain('type="file"');
+  });
+
+  it('muestra qué cambiaría, los avisos y las filas con errores', async () => {
+    const { body } = await get(page(OWNED, `/${IMPORT}`));
+    for (const text of ['Codo de prueba', 'Parece repetido', 'Aviso de prueba.', 'costo']) {
+      expect(body).toContain(text);
+    }
+    expect(body).toContain('nombre («Producto»)');
+    expect(body).toContain('desde=4');
+    expect(body).toContain('Descartar');
+    const errors = await get(page(OWNED, `/${IMPORT}?filas=errores`));
+    expect(errors.body).toContain('Tubo &lt;malo&gt;');
+    expect(errors.body).toContain('1,5');
+    // Un filtro o una posición inventados se ignoran.
+    expect((await get(page(OWNED, `/${IMPORT}?filas=x&desde=-1`))).body).toContain(
+      'Codo de prueba',
+    );
+  });
+
+  it('mientras se revisa no pide las filas, y explica por qué falló', async () => {
+    shownImport = { ...importJob, status: 'VALIDATING', totalRows: 0 };
+    expect((await get(page(OWNED, `/${IMPORT}`))).body).toContain('Revisando el archivo');
+    expect(calls.filter((path) => path.includes('/rows'))).toEqual([]);
+    shownImport = { ...importJob, status: 'FAILED', failureCode: 'OLD_EXCEL', totalRows: 0 };
+    const { body } = await get(page(OWNED, `/${IMPORT}`));
+    expect(body).toContain('Excel antiguo');
+    expect(body).not.toContain('Descartar');
+  });
+
+  it('un empleado no puede importar', async () => {
+    expect((await get(`/panel/${WORKED}/publicaciones`)).body).not.toContain(page(WORKED));
+    for (const path of ['', `/${IMPORT}`]) {
+      const { body } = await get(page(WORKED, path));
+      expect(body).toContain('Solo los propietarios y administradores');
+      expect(body).not.toContain('type="file"');
+    }
+    expect(calls.filter((path) => path.includes('/imports'))).toEqual([]);
+    expect((await get(page(OWNED, `/${FOREIGN}`))).response.status).toBe(404);
   });
 });
 

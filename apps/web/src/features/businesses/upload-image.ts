@@ -1,8 +1,15 @@
-import type { Media, MediaPurpose, Upload } from '@marketplace/contracts';
+import type { CreateUploadInput, ImagePurpose, Media } from '@marketplace/contracts';
 import { api, type ApiResult } from '@/lib/api';
+import { uploadFile } from '@/lib/upload-file';
+
+type ImageType = Extract<CreateUploadInput, { purpose: ImagePurpose }>['contentType'];
 
 /** Lo admitido por la API (`contracts/media`). Se repite para no traer Zod al navegador. */
-export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const IMAGE_TYPES: string[] = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] satisfies ImageType[];
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const UNUSABLE =
   'No pudimos usar esta imagen: puede estar dañada o tener demasiada resolución. Prueba con otra.';
@@ -25,29 +32,19 @@ const failed = (detail: string): ApiResult<never> => ({
 /** Sube el archivo directamente al almacenamiento y espera a que esté procesado. */
 export async function uploadImage(
   orgId: string,
-  purpose: MediaPurpose,
+  purpose: ImagePurpose,
   file: File,
   wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<ApiResult<Media>> {
   const path = `v1/orgs/${orgId}/media`;
-  const upload = await api<Upload>(`${path}/uploads`, {
-    purpose,
-    filename: file.name.slice(-255),
-    contentType: file.type,
-    sizeBytes: file.size,
-  });
+  const upload = await uploadFile(
+    orgId,
+    // `imageProblem` ya comprobó el tipo, y la API lo vuelve a comprobar.
+    { purpose, contentType: file.type as ImageType },
+    file,
+    'No pudimos subir la imagen. Revisa tu internet e intenta de nuevo.',
+  );
   if (!upload.ok) return upload;
-  try {
-    const sent = await fetch(upload.data.url, {
-      method: 'PUT',
-      body: file,
-      headers: { 'content-type': file.type },
-    });
-    if (!sent.ok) throw new Error(`Almacenamiento: ${sent.status}`);
-  } catch (error) {
-    console.error('No se pudo subir la imagen.', error);
-    return failed('No pudimos subir la imagen. Revisa tu internet e intenta de nuevo.');
-  }
   let media = await api<Media>(`${path}/${upload.data.id}/complete`, {});
   for (let poll = 0; poll < POLLS && media.ok && media.data.status === 'PROCESSING'; poll++) {
     await wait(POLL_MS);
