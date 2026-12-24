@@ -62,6 +62,20 @@ describe('CSV', () => {
     expect(await texts(Buffer.from(text, 'latin1'))).toEqual(expected);
   });
 
+  it('ignora las filas vacías del final, aunque sean miles', async () => {
+    expect(await texts(`nombre;precio\nCodo;900\n${';\r\n'.repeat(500_000)}`)).toHaveLength(2);
+  });
+
+  it('no detiene el resto del proceso y se puede cancelar', async () => {
+    const input = Buffer.from(`nombre;precio\n${'Codo;900\n\n\n\n'.repeat(1_900)}`);
+    let turns = 0;
+    const count = setInterval(() => (turns += 1), 1);
+    await readRows(input, 'CSV');
+    clearInterval(count);
+    expect(turns).toBeGreaterThan(1);
+    await expect(readRows(input, 'CSV', AbortSignal.abort())).rejects.toThrow('aborted');
+  });
+
   it('admite las pulgadas sin comillas alrededor', async () => {
     expect((await texts('nombre;precio\nTubo 1/2" PVC;900'))[1]).toEqual([
       2,
@@ -90,6 +104,12 @@ describe('CSV', () => {
       'TOO_MANY_COLUMNS',
     ],
     ['demasiadas filas', 'nombre\n'.repeat(MAX_IMPORT_ROWS + 20), 'TOO_MANY_ROWS'],
+    ['muchísimas filas vacías', `nombre${'\n'.repeat(1_000_000)}Codo`, 'TOO_MANY_ROWS'],
+    [
+      'una fila de un millón de celdas',
+      `nombre;precio\nCodo${';'.repeat(1e6)}x`,
+      'TOO_MANY_COLUMNS',
+    ],
     ['más de 5 MB', Buffer.alloc(5 * 1024 * 1024 + 1, 'a'), 'TOO_LARGE'],
   ])('rechaza un archivo %s', async (_, input, code) => {
     expect(await failure(() => read(input))).toBe(code);
@@ -145,6 +165,44 @@ describe('XLSX', () => {
       'xl/sharedStrings.xml': `<sst><si><t>${'a'.repeat(30_000)}</t></si></sst>`,
     });
     expect(await failure(() => read(book))).toBe('TOO_LARGE');
+  });
+
+  it.each([
+    ['etiquetas anidadas', '<a>'.repeat(1_000), 'UNREADABLE'],
+    ['una etiqueta sin fin', `<a ${'b="" '.repeat(500_000)}/>`, 'TOO_LARGE'],
+    ['un comentario sin fin', `<!--${'a'.repeat(3e6)}`, 'TOO_LARGE'],
+    [
+      'un texto por trozos',
+      `<row><c t="str"><v>${'<![CDATA[a]]>'.repeat(300_000)}</v></c></row>`,
+      'TOO_LARGE',
+    ],
+    [
+      'un texto escapado',
+      `<row><c t="str"><v>${'_x0041_'.repeat(500_000)}</v></c></row>`,
+      'TOO_LARGE',
+    ],
+    ['una fila sin fin', `<row>${'<c><v>1</v></c>'.repeat(200_000)}</row>`, 'TOO_MANY_COLUMNS'],
+  ])('corta la lectura de %s', async (_, sheet, code) => {
+    expect(await failure(() => read(xlsx(sheet)))).toBe(code);
+  });
+
+  it('las celdas vacías no ocupan memoria ni cuentan como columnas', async () => {
+    const book = xlsx(`<row><c t="str"><v>nombre</v></c>${'<c/>'.repeat(200_000)}</row>`);
+    expect(await texts(book)).toEqual([[1, 'nombre']]);
+  });
+
+  it('limita los textos compartidos, también los vacíos', async () => {
+    const book = xlsx('', { 'xl/sharedStrings.xml': `<sst>${'<si/>'.repeat(300_001)}</sst>` });
+    expect(await failure(() => read(book))).toBe('TOO_LARGE');
+  });
+
+  it('la hoja no puede apuntar fuera del archivo', async () => {
+    for (const target of ['https://ejemplo.test/a.xml', '../../../etc/passwd', '/__proto__']) {
+      const book = xlsx('', {
+        'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Target="${target}"/></Relationships>`,
+      });
+      expect(await failure(() => read(book))).toBe('UNREADABLE');
+    }
   });
 
   it('no resuelve entidades definidas por el archivo', async () => {

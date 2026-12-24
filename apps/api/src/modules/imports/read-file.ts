@@ -21,7 +21,7 @@ export async function readRows(
   format: ImportFormat,
   signal?: AbortSignal,
 ): Promise<SheetRow[]> {
-  const rows = format === 'XLSX' ? await readXlsx(input, signal) : readCsv(input);
+  const rows = format === 'XLSX' ? await readXlsx(input, signal) : await readCsv(input, signal);
   if (!rows.length) throw new ImportFileError('EMPTY');
   return rows;
 }

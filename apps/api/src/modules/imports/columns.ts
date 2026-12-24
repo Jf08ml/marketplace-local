@@ -1,5 +1,5 @@
 import type { ImportColumn } from '@marketplace/contracts';
-import { ImportFileError, type Cell, type SheetRow } from './table.js';
+import { cut, ImportFileError, type Cell, type SheetRow } from './table.js';
 
 /** Los listados suelen traer antes un título o el nombre del negocio. */
 const HEADER_SEARCH_ROWS = 10;
@@ -48,8 +48,10 @@ export interface Header {
   ignored: string[];
 }
 
+const titleOf = (cell: Cell | undefined) => cut(cell?.text ?? '', HEADER_LENGTH);
+
 function positionsOf(cells: (Cell | undefined)[]) {
-  const names = Array.from(cells, (cell) => plain(cell?.text ?? ''));
+  const names = Array.from(cells, (cell) => plain(titleOf(cell)));
   const positions: Partial<Record<ImportColumn, number>> = {};
   const repeated: ImportColumn[] = [];
   for (const column of COLUMNS) {
@@ -83,9 +85,8 @@ export function findHeader(rows: SheetRow[]): Header {
     ({ positions }) => usable(positions) && Object.keys(positions).length > 1,
   );
   if (row < 0) row = candidates.findIndex(({ positions }) => usable(positions));
-  const titleOf = (cell: Cell | undefined) => (cell?.text ?? '').slice(0, HEADER_LENGTH);
   if (row < 0) {
-    const found = rows[0]!.cells.map(titleOf).filter(Boolean).join(', ').slice(0, 300);
+    const found = cut(rows[0]!.cells.map(titleOf).filter(Boolean).join(', '), 300);
     throw new ImportFileError('MISSING_COLUMNS', `Títulos que encontramos: ${found}.`);
   }
   const { positions, repeated } = candidates[row]!;

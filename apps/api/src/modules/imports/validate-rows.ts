@@ -7,7 +7,7 @@ import type {
   PRODUCT_UNITS,
 } from '@marketplace/contracts';
 import { plain, type Header } from './columns.js';
-import type { Cell, SheetRow } from './table.js';
+import { cut, type Cell, type SheetRow } from './table.js';
 import { AVAILABILITY_TEXTS, choose, parsePrice, PRICE_TYPE_TEXTS, UNIT_TEXTS } from './values.js';
 
 const RECEIVED_LENGTH = 200;
@@ -97,31 +97,32 @@ function checkRow(
       column,
       code,
       message,
-      value: raw[column]?.slice(0, RECEIVED_LENGTH) ?? null,
+      value: raw[column] === undefined ? null : cut(raw[column], RECEIVED_LENGTH),
     });
     return null;
   };
-  /** Celda con contenido utilizable. */
-  const read = (column: ImportColumn): Cell | null => {
+  /** Celda con contenido utilizable. De una demasiado larga solo se guarda el comienzo. */
+  const read = (column: ImportColumn, max = RECEIVED_LENGTH): Cell | null => {
     const cell = cellOf(column);
     if (!cell) return null;
-    raw[column] = cell.text;
-    return cell.error
-      ? fail(column, 'CELL_ERROR', 'La celda tiene un error de Excel. Corrige la fórmula.')
-      : cell;
-  };
-  const text = (column: ImportColumn, max: number, min = 1) => {
-    const value = read(column)?.text;
-    if (value === undefined) return null;
-    if (value.length < min) {
-      return fail(column, 'TOO_SHORT', `Debe tener al menos ${min} caracteres.`);
+    raw[column] = cut(cell.text, Math.max(max, RECEIVED_LENGTH));
+    if (cell.error) {
+      return fail(column, 'CELL_ERROR', 'La celda tiene un error de Excel. Corrige la fórmula.');
     }
-    if (value.length > max) {
+    if (cell.text.length > max) {
       return fail(
         column,
         'TOO_LONG',
         `Debe tener máximo ${max.toLocaleString('es-CO')} caracteres.`,
       );
+    }
+    return cell;
+  };
+  const text = (column: ImportColumn, max: number, min = 1) => {
+    const value = read(column, max)?.text;
+    if (value === undefined) return null;
+    if (value.length < min) {
+      return fail(column, 'TOO_SHORT', `Debe tener al menos ${min} caracteres.`);
     }
     return value;
   };

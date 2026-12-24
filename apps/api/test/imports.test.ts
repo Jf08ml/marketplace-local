@@ -286,6 +286,35 @@ describe('vista previa', () => {
     expect((await rowsOf(invalid.id)).items).toHaveLength(1);
   });
 
+  it('un emoji en el corte de un texto largo no impide guardar la vista previa', async () => {
+    // El corte del valor recibido, a los 200 caracteres, cae en medio del emoji.
+    const long = `${'a'.repeat(199)}😀${'b'.repeat(50)}`;
+    const job = await preview(
+      `nombre;categoria;precio;${'t'.repeat(99)}😀\n${long};Pintura;900\nCodo 😀 fino;Pintura;${long}\nCodo fino;Pintura;`,
+    );
+    expect(job).toMatchObject({ status: 'READY', validRows: 1, invalidRows: 2 });
+    const { items } = await rowsOf(job.id, '?group=INVALID');
+    expect(items[0]!.errors[0]).toMatchObject({ column: 'nombre' });
+    // Una celda enorme no se guarda completa.
+    expect(items[1]!.values.precio!.length).toBe(200);
+  });
+
+  it('un archivo hostil termina con su motivo y el worker sigue', async () => {
+    for (const content of [
+      Buffer.from('MZ\0\0 programa'),
+      Buffer.from('PK\u0003\u0004 no es un zip'),
+      Buffer.from('%PDF-1.7\nnombre\0'),
+    ]) {
+      expect(await preview(content)).toMatchObject({ status: 'FAILED', failureCode: 'UNREADABLE' });
+    }
+    const text = "'); drop table listings; -- <script>alert(1)</script>";
+    const job = await preview(`nombre;categoria\n${text};Pintura`);
+    // El «;» del texto separa columnas: se guarda como texto y nada se ejecuta.
+    expect(job.totalRows).toBe(1);
+    expect((await rowsOf(job.id)).items[0]!.values.nombre).toBe("')");
+    expect((await owner.query('select 1 from listings limit 1')).rowCount).toBe(1);
+  });
+
   it('valida 2.000 filas en mucho menos de 2 minutos (RNF-10)', async () => {
     const lines = Array.from(
       { length: 2000 },

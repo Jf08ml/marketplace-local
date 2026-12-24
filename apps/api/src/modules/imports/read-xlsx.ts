@@ -1,11 +1,19 @@
 import { setImmediate as breathe } from 'node:timers/promises';
 import { unzipSync } from 'fflate';
 import { SaxesParser } from 'saxes';
+import { MAX_IMPORT_COLUMNS } from '@marketplace/contracts';
 import { ImportFileError, TableBuilder, type Cell, type SheetRow } from './table.js';
 
 /** Suma de lo descomprimido. Un archivo de pocos kilobytes puede ocupar gigabytes al abrirse. */
 const MAX_UNZIPPED = 25 * 1024 * 1024;
 const CHUNK = 64 * 1024;
+/** Etiquetas abiertas a la vez. Un libro normal no pasa de 20. */
+const MAX_DEPTH = 100;
+/** Partes seguidas sin terminar un texto o una etiqueta: 1 MB. */
+const MAX_SILENT_CHUNKS = 16;
+/** Excel admite 32.767 caracteres por celda, que escapados ocupan hasta siete veces más. */
+const MAX_VALUE = 32_767 * 7;
+const MAX_STRINGS = 300_000;
 
 /** `x:row` y `row` son la misma etiqueta. */
 const local = (name: string) => name.slice(name.indexOf(':') + 1);
@@ -44,23 +52,48 @@ async function readXml(content: Uint8Array | undefined, on: Handlers, signal?: A
   parser.on('error', () => {
     throw new ImportFileError('UNREADABLE');
   });
-  parser.on('opentag', ({ name, attributes }) => on.open?.(local(name), attributes));
-  parser.on('text', (text) => on.text?.(text));
-  parser.on('cdata', (text) => on.text?.(text));
-  parser.on('closetag', ({ name }) => on.close?.(local(name)));
+  // El analizador acumula en memoria lo que sigue abierto: sin estos topes, un archivo de pocos
+  // kilobytes la agota.
+  let depth = 0;
+  let silent = 0;
+  const text = (value: string) => {
+    silent = 0;
+    on.text?.(value);
+  };
+  parser.on('opentag', ({ name, attributes }) => {
+    silent = 0;
+    depth += 1;
+    if (depth > MAX_DEPTH) throw new ImportFileError('UNREADABLE');
+    on.open?.(local(name), attributes);
+  });
+  parser.on('text', text);
+  parser.on('cdata', text);
+  parser.on('closetag', ({ name }) => {
+    silent = 0;
+    depth -= 1;
+    on.close?.(local(name));
+  });
   for (let start = 0; start < content.length; start += CHUNK) {
     const end = start + CHUNK;
-    let text: string;
+    let part: string;
     try {
-      text = decoder.decode(content.subarray(start, end), { stream: end < content.length });
+      part = decoder.decode(content.subarray(start, end), { stream: end < content.length });
     } catch {
       throw new ImportFileError('UNREADABLE');
     }
-    parser.write(text);
+    silent += 1;
+    if (silent > MAX_SILENT_CHUNKS) throw new ImportFileError('TOO_LARGE');
+    parser.write(part);
     await breathe();
     signal?.throwIfAborted();
   }
   parser.close();
+}
+
+/** Une las partes de un texto. */
+function append(value: string, part: string): string {
+  if (value.length + part.length > MAX_VALUE) throw new ImportFileError('TOO_LARGE');
+  return value + part;
 }
 
 /** Excel escribe así los caracteres que XML no admite. */
@@ -107,12 +140,15 @@ async function readSharedStrings(content: Uint8Array | undefined, signal?: Abort
         inText = tag === 't';
       },
       text: (text) => {
-        if (inText && !phonetic) current += text;
+        if (inText && !phonetic) current = append(current, text);
       },
       close: (tag) => {
         inText = false;
         if (tag === 'rPh') phonetic = false;
-        else if (tag === 'si') strings.push(unescape(current));
+        else if (tag === 'si') {
+          if (strings.length === MAX_STRINGS) throw new ImportFileError('TOO_LARGE');
+          strings.push(unescape(current));
+        }
       },
     },
     signal,
@@ -184,13 +220,17 @@ export async function readXlsx(input: Buffer, signal?: AbortSignal): Promise<She
         inValue = !phonetic && (tag === 'v' || tag === 't');
       },
       text: (text) => {
-        if (inValue) value += text;
+        if (inValue) value = append(value, text);
       },
       close: (tag) => {
         inValue = false;
         if (tag === 'rPh') phonetic = false;
-        else if (tag === 'c') cells[column] = cellOf(type, value, strings);
-        else if (tag === 'row') table.add(row, cells);
+        else if (tag === 'c') {
+          const cell = cellOf(type, value, strings);
+          if (!cell.text.trim()) return;
+          if (column >= MAX_IMPORT_COLUMNS) throw new ImportFileError('TOO_MANY_COLUMNS');
+          cells[column] = cell;
+        } else if (tag === 'row') table.add(row, cells);
       },
     },
     signal,

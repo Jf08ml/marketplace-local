@@ -38,6 +38,9 @@ const clean = (text: string) =>
     .replace(/\u00a0/g, ' ')
     .trim();
 
+/** Recorta sin dejar medio emoji, que PostgreSQL rechaza. */
+export const cut = (text: string, max: number) => text.slice(0, max).toWellFormed();
+
 /** Reúne las filas con contenido y corta la lectura en cuanto se supera un límite. */
 export class TableBuilder {
   readonly rows: SheetRow[] = [];
