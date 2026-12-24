@@ -228,7 +228,7 @@ stateDiagram-v2
   READY --> CANCELLED: cancela o 7 días
   IMPORTING --> COMPLETED: sin errores
   IMPORTING --> COMPLETED_WITH_ERRORS: filas inválidas o fallidas
-  IMPORTING --> FAILED: agota reintentos
+  IMPORTING --> FAILED: agota reintentos, sin permiso o negocio archivado
   COMPLETED --> [*]
   COMPLETED_WITH_ERRORS --> [*]
   FAILED --> [*]
@@ -259,9 +259,9 @@ flowchart TD
 - La comparación se repite al importar, porque el catálogo pudo cambiar después de la vista previa.
 - Las filas omitidas aparecen en el resumen y no cuentan como error.
 
-- Por defecto se crean borradores. Si se elige publicar, se aplican las reglas de F5.
+- Por defecto se crean borradores. Si se elige publicar, se aplican las reglas de F5; lo que supera el límite queda en borrador y se avisa en su fila.
 - Las filas sin código siguen la decisión del diagrama siguiente.
-- Un reintento reconoce las filas ya creadas mediante `source_import_row_id`.
+- Un reintento solo toma las filas pendientes: crear la publicación y marcar su fila ocurren juntos.
 - Si falla a mitad, el reintento continúa con las filas pendientes. Los bloques terminados no se revierten.
 - Las publicaciones que no aparecen en el archivo **no** se archivan.
 - Las imágenes en lote se asocian comparando el nombre con la columna `imagenes`.

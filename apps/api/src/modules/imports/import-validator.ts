@@ -40,7 +40,7 @@ interface Result {
   rows: DecidedRow[];
 }
 
-/** Parte del worker: lee el archivo y guarda la vista previa. No modifica ninguna publicación. */
+/** Parte del worker: guarda la vista previa y, una vez confirmada, importa sus filas. */
 @Injectable()
 export class ImportValidator implements OnModuleInit {
   constructor(
@@ -53,11 +53,24 @@ export class ImportValidator implements OnModuleInit {
     // Sin almacenamiento, las tareas esperan en la cola.
     if (!this.storage.configured) return;
     this.registry.register('imports.validate', (job, signal) => this.validate(job, signal));
+    this.registry.register('imports.run', (job, signal) => this.importRows(job, signal));
     this.registry.registerPeriodic(CLEANUP_MS, () => this.clean());
   }
 
   async clean(): Promise<void> {
     await this.db.asQueue((tx) => tx.execute(sql`select app.clean_imports()`));
+  }
+
+  /** De a 100 filas por transacción. Si se interrumpe, el reintento sigue con las que faltan. */
+  async importRows(job: Job, signal: AbortSignal): Promise<void> {
+    let more = true;
+    while (more) {
+      signal.throwIfAborted();
+      const { rows } = await this.db.asJob(job.id, (tx) =>
+        tx.execute<{ more: boolean }>(sql`select app.import_block() as more`),
+      );
+      more = rows[0]!.more;
+    }
   }
 
   async validate(job: Job, signal: AbortSignal): Promise<void> {

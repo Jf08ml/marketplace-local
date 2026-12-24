@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   IMPORT_FORMATS,
   IMPORT_OPERATIONS,
+  IMPORT_POLICIES,
   IMPORT_ROW_STATUSES,
   IMPORT_SKIP_REASONS,
   IMPORT_STATUSES,
@@ -36,11 +37,19 @@ export const IMPORT_FAILURES = [
   'NO_VALID_ROWS',
   'FILE_MISSING',
   'PROCESSING_FAILED',
+  'PERMISSION_LOST',
+  'BUSINESS_ARCHIVED',
 ] as const;
 
 export const createImportSchema = z.object({ businessId: z.uuid(), mediaId: z.uuid() });
 
-/** Lo que ocurriría al importar, o las que tienen errores. */
+/** Publicar solo afecta a los productos nuevos. */
+export const confirmImportSchema = z.object({
+  publish: z.boolean(),
+  duplicates: z.enum(IMPORT_POLICIES),
+});
+
+/** Lo que ocurriría u ocurrió al importar, o las que tienen errores. */
 export const IMPORT_ROW_GROUPS = ['CREATE', 'UPDATE', 'SKIP', 'INVALID'] as const;
 export const listImportRowsSchema = z.object({
   group: z.enum(IMPORT_ROW_GROUPS).optional(),
@@ -57,6 +66,8 @@ export const importSummarySchema = z.object({
   totalRows: z.int(),
   validRows: z.int(),
   invalidRows: z.int(),
+  /** Creadas o actualizadas hasta ahora. */
+  importedRows: z.int(),
   createdAt: z.iso.datetime(),
 });
 export const importListSchema = z.object({ items: z.array(importSummarySchema) });
@@ -67,10 +78,16 @@ export const importSchema = importSummarySchema.extend({
   columns: z.array(z.object({ column: z.enum(IMPORT_COLUMNS), header: z.string() })),
   /** Títulos que no se reconocieron: no se importan ni se guardan sus datos. */
   ignoredColumns: z.array(z.string()),
-  /** Filas válidas según lo que pasaría con ellas. */
+  /** Válidas que no se pudieron guardar al importar. */
+  failedRows: z.int(),
+  /** Filas según lo que pasaría o pasó con ellas. */
   toCreate: z.int(),
   toUpdate: z.int(),
   toSkip: z.int(),
+  /** De las omitidas, las que se crearían con `CREATE_ALL`. */
+  possibleDuplicates: z.int(),
+  /** Creadas que se pidió publicar y quedaron como borrador. */
+  notPublished: z.int(),
   /** Avisos o errores de todo el archivo. */
   notices: z.array(z.string()),
   /** Este negocio ya importó un archivo idéntico. */
@@ -108,6 +125,7 @@ export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 export type ImportFailure = (typeof IMPORT_FAILURES)[number];
 export type ImportRowGroup = (typeof IMPORT_ROW_GROUPS)[number];
 export type CreateImportInput = z.infer<typeof createImportSchema>;
+export type ConfirmImportInput = z.infer<typeof confirmImportSchema>;
 export type ListImportRowsInput = z.infer<typeof listImportRowsSchema>;
 export type ImportSummary = z.infer<typeof importSummarySchema>;
 export type ImportList = z.infer<typeof importListSchema>;

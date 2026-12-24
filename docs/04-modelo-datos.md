@@ -348,7 +348,6 @@ Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger i
 | category_id | uuid FK | Activa y compatible con el tipo |
 | product_id | uuid? FK | Solo si es `PRODUCT` |
 | external_ref | text? | Código del comercio. Índice único `(business_id, upper(btrim(external_ref)))` si existe |
-| source_import_row_id | uuid? FK | `UNIQUE`; `ON DELETE SET NULL`. Impide crear dos veces en un reintento |
 | title | text | 5–140 |
 | slug | text | `UNIQUE` |
 | description | text? | Hasta 5.000 |
@@ -390,7 +389,7 @@ Las subcategorías comparten tabla porque tienen los mismos campos. Un trigger i
 | visit_fee_amount | numeric(14,2)? | `>= 0`; nulo = no informado |
 | currency | char(3) | |
 
-Estas cuatro tablas se implementaron en S3-01 (migraciones `0022` y `0023`). Los precios se aceptan solo en pesos enteros. La categoría de un servicio sale de su tipo de servicio, y el tipo de publicación no cambia después de crearla. Se añadirán con la función que las use: `product_id` (P2), `source_import_row_id` (S4-04), `attributes` y `alt_text`; mientras tanto, el texto alternativo de las fotos es el título.
+Estas cuatro tablas se implementaron en S3-01 (migraciones `0022` y `0023`). Los precios se aceptan solo en pesos enteros. La categoría de un servicio sale de su tipo de servicio, y el tipo de publicación no cambia después de crearla. Se añadirán con la función que las use: `product_id` (P2), `attributes` y `alt_text`; mientras tanto, el texto alternativo de las fotos es el título.
 
 **`inventory` e `inventory_movements`** — diseñadas, no creadas en el MVP
 
@@ -572,6 +571,7 @@ En S4-06 (migraciones `0033` y `0034`), `moderation_actions` admite también `OR
 | publish_on_import | boolean | Por defecto `false`; solo afecta a publicaciones nuevas |
 | unidentified_policy | text | `SKIP_DUPLICATES` (predeterminado) o `CREATE_ALL`. Decide las coincidencias que no se pueden identificar por código |
 | failure_code | text? | |
+| confirmed_by | uuid? FK | Quien confirmó; la importación usa sus permisos |
 | confirmed_at, finished_at | timestamptz? | |
 
 Índice único parcial: una importación `IMPORTING` por negocio.
@@ -582,7 +582,7 @@ En S4-06 (migraciones `0033` y `0034`), `moderation_actions` admite también `OR
 
 La huella (`app.content_fingerprint`) es el SHA-256 de título, marca, referencia y unidad normalizados. No se guarda en `listings`: se calcula al comparar, así no puede quedar desactualizada.
 
-Implementadas en S4-03 (migraciones `0035` y `0036`), sin `imported_rows`, `publish_on_import`, `unidentified_policy` ni `confirmed_at`, que llegan con la confirmación (S4-04). El panel solo lee, con `imports.run`; el worker usa únicamente las funciones de su tarea. `app.clean_imports` cancela las vistas previas de más de 7 días, cierra como `FAILED` las que agotaron reintentos y borra filas y errores a los 90 días de terminar.
+Implementadas en S4-03 (migraciones `0035` y `0036`) y S4-04 (`0037` y `0038`). No se añadió `source_import_row_id` a `listings`: la publicación y el estado de su fila (`listing_id`) se guardan en la misma transacción, y eso basta para no crearla dos veces. El panel solo lee, con `imports.run`; el worker usa únicamente las funciones de su tarea. `app.clean_imports` cancela las vistas previas de más de 7 días, cierra como `FAILED` las que agotaron reintentos y borra filas y errores a los 90 días de terminar.
 
 ## 13. Tareas, avisos y auditoría
 

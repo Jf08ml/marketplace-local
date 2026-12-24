@@ -300,9 +300,338 @@ describe('vista previa', () => {
   it('avisa si el negocio ya importó el mismo archivo', async () => {
     const csv = 'nombre;categoria\nProducto repetido;Pintura';
     const first = await preview(csv);
-    await owner.query("update import_jobs set status = 'COMPLETED' where id = $1", [first.id]);
+    await owner.query(
+      "update import_jobs set status = 'COMPLETED', confirmed_by = created_by, confirmed_at = now() where id = $1",
+      [first.id],
+    );
     expect((await preview(csv)).repeatedFile).toBe(true);
     expect((await preview(csv, await business(orgA))).repeatedFile).toBe(false);
+  });
+});
+
+/** Otro nombre para poder reemplazar a quien la crea: hay un máximo de importaciones por hora. */
+const previewAs = preview;
+
+describe('importar', () => {
+  let rita: Person;
+  beforeAll(async () => {
+    rita = await person(orgA, 'ADMIN');
+  });
+  const preview = (csv: string, target: string, who = rita, org = orgA) =>
+    previewAs(csv, target, who, org);
+
+  interface Saved {
+    title: string;
+    external_ref: string | null;
+    status: string;
+    brand: string | null;
+    price_type: string;
+    price_amount: string | null;
+    unit: string;
+    availability: string;
+  }
+  const catalog = async (businessId: string): Promise<Saved[]> =>
+    (
+      await owner.query(
+        `select l.title, l.external_ref, l.status, l.brand, o.price_type, o.price_amount, o.unit,
+           o.availability from listings l join product_offers o on o.listing_id = l.id
+         where l.business_id = $1 order by l.created_at, l.id`,
+        [businessId],
+      )
+    ).rows;
+  const confirm = (id: string, options: object = {}, who = ana, org = orgA) =>
+    api<ImportJob>(who, 'POST', `${org}/imports/${id}/confirm`, {
+      publish: false,
+      duplicates: 'SKIP_DUPLICATES',
+      ...options,
+    });
+  const drain = async () => {
+    while (await runner.runNext());
+  };
+  async function run(id: string, options?: object) {
+    const { status, json } = await confirm(id, options);
+    expect(status, JSON.stringify(json)).toBe(200);
+    expect(json.status).toBe('IMPORTING');
+    await drain();
+    return (await api<ImportJob>(ana, 'GET', `${orgA}/imports/${id}`)).json;
+  }
+
+  it('importa 95, informa 5 errores y repetirlo no duplica (CA-03)', async () => {
+    const target = await business(orgA);
+    const lines = Array.from({ length: 100 }, (_, index) => {
+      const code = index % 2 ? '' : `C${index}`;
+      return index % 20 === 7
+        ? `;=Producto ${index};Pintura;-85,5`
+        : `${code};Producto número ${index};Pintura;85.000`;
+    });
+    const csv = `codigo;nombre;categoria;precio\n${lines.join('\n')}`;
+    const job = await run((await preview(csv, target)).id);
+    expect(job).toMatchObject({
+      status: 'COMPLETED_WITH_ERRORS',
+      importedRows: 95,
+      failedRows: 0,
+      invalidRows: 5,
+      toCreate: 95,
+      toSkip: 0,
+    });
+    const saved = await catalog(target);
+    expect(saved).toHaveLength(95);
+    expect(saved[0]).toEqual({
+      title: 'Producto número 0',
+      external_ref: 'C0',
+      status: 'DRAFT',
+      brand: null,
+      price_type: 'FIXED',
+      price_amount: '85000.00',
+      unit: 'UNIT',
+      availability: 'UNKNOWN',
+    });
+
+    const response = await request(ana, 'GET', `${orgA}/imports/${job.id}/errors.csv`);
+    expect(response.headers.get('content-disposition')).toContain('attachment');
+    const report = (await response.text()).trim().split('\r\n');
+    expect(report).toHaveLength(6);
+    // Una celda ajena no se ejecuta como fórmula al abrirla.
+    expect(report[1]).toMatch(/^9;;'=Producto 7;precio;'-85,5;No es claro/);
+
+    const again = await preview(csv, target);
+    expect(again).toMatchObject({ repeatedFile: true, toCreate: 0, toUpdate: 50, toSkip: 45 });
+    expect(await run(again.id)).toMatchObject({ importedRows: 50, toSkip: 45 });
+    expect(await catalog(target)).toHaveLength(95);
+    // Si lo elige, sí se crean de nuevo las que no tienen código.
+    const all = await run((await preview(csv, target)).id, { duplicates: 'CREATE_ALL' });
+    expect(all).toMatchObject({ importedRows: 95, toCreate: 45, toUpdate: 50, toSkip: 0 });
+    expect(await catalog(target)).toHaveLength(140);
+  });
+
+  it('actualiza solo lo informado y no cambia el estado', async () => {
+    const target = await business(orgA);
+    const id = await listing(target, orgA, {
+      title: 'Brocha fina',
+      code: 'A1',
+      brand: 'Marca X',
+      status: 'PAUSED',
+    });
+    await listing(target, orgA, { title: 'Rodillo', code: 'A2', unit: 'BOX' });
+    const before = await row<{ last_confirmed_at: Date }>(
+      "update listings set last_confirmed_at = now() - interval '9 days' where id = $1 returning last_confirmed_at",
+      id,
+    );
+    await run(
+      (
+        await preview(
+          'codigo;nombre;precio;disponibilidad\na1;;1200;\nA2;Rodillo grande;;agotado',
+          target,
+        )
+      ).id,
+    );
+    expect(await catalog(target)).toEqual([
+      expect.objectContaining({
+        title: 'Brocha fina',
+        brand: 'Marca X',
+        status: 'PAUSED',
+        price_type: 'FIXED',
+        price_amount: '1200.00',
+        availability: 'UNKNOWN',
+      }),
+      expect.objectContaining({
+        title: 'Rodillo grande',
+        unit: 'BOX',
+        price_type: 'ON_REQUEST',
+        availability: 'OUT_OF_STOCK',
+      }),
+    ]);
+    const after = await row<{ last_confirmed_at: Date }>(
+      'select last_confirmed_at from listings where id = $1',
+      id,
+    );
+    expect(after.last_confirmed_at.getTime()).toBeGreaterThan(before.last_confirmed_at.getTime());
+    // Conserva «desde» y admite quitar el precio.
+    const step = async (line: string) => {
+      await run((await preview(`codigo;tipo_precio;precio\n${line}`, target)).id);
+      const [first] = await catalog(target);
+      return [first!.price_type, first!.price_amount];
+    };
+    expect(await step('A1;desde;1300')).toEqual(['FROM', '1300.00']);
+    expect(await step('A1;;1400')).toEqual(['FROM', '1400.00']);
+    expect(await step('A1;a consultar;')).toEqual(['ON_REQUEST', null]);
+  });
+
+  it('compara de nuevo con lo que cambió después de la vista previa', async () => {
+    const target = await business(orgA);
+    const renamed = await listing(target, orgA, { title: 'Código que cambia', code: 'OLD' });
+    const job = await preview(
+      [
+        'codigo;nombre;categoria',
+        'OLD;;',
+        ';Brocha fina;Pintura',
+        'N1;Rodillo nuevo;Pintura',
+        'N2;Lija gruesa;Pintura',
+        ';Espátula ancha;Pintura',
+      ].join('\n'),
+      target,
+    );
+    expect(job).toMatchObject({ toCreate: 4, toUpdate: 1 });
+    await owner.query("update listings set external_ref = 'NEW' where id = $1", [renamed]);
+    await listing(target, orgA, { title: 'Brocha fina' });
+    await listing(target, orgA, { title: 'Otro nombre', code: 'n1' });
+    await listing(target, orgA, { title: 'Archivada', code: 'N2', status: 'ARCHIVED' });
+    expect(await run(job.id)).toMatchObject({
+      status: 'COMPLETED_WITH_ERRORS',
+      importedRows: 2,
+      failedRows: 1,
+      toCreate: 1,
+      toUpdate: 1,
+      toSkip: 2,
+    });
+    const { items } = await rowsOf(job.id);
+    expect(items.map((item) => item.skipReason ?? item.status)).toEqual([
+      'FAILED',
+      'POSSIBLE_DUPLICATE',
+      'IMPORTED',
+      'ARCHIVED_LISTING',
+      'IMPORTED',
+    ]);
+    expect((await rowsOf(job.id, '?group=INVALID')).items[0]!.errors[0]!.message).toContain(
+      'ya no existe',
+    );
+  });
+
+  it('un reintento sigue donde quedó, aunque dos workers coincidan', async () => {
+    const target = await business(orgA);
+    const lines = Array.from({ length: 250 }, (_, index) => `Producto sin código ${index};Pintura`);
+    const job = await preview(`nombre;categoria\n${lines.join('\n')}`, target);
+    await confirm(job.id, { duplicates: 'CREATE_ALL' });
+    const { id } = await row<{ id: string }>(
+      "update jobs set status = 'RUNNING' where subject_id = $1 and type = 'imports.run' returning id",
+      job.id,
+    );
+    const task = { id, type: 'imports.run', payload: {}, attempt: 1 };
+    // Se interrumpe después del primer bloque.
+    const stop = new AbortController();
+    const original = db.asJob.bind(db);
+    db.asJob = async (jobId, work) => {
+      const result = await original(jobId, work);
+      stop.abort();
+      return result;
+    };
+    await expect(validator.importRows(task, stop.signal)).rejects.toThrow();
+    db.asJob = original;
+    expect(await catalog(target)).toHaveLength(100);
+    expect((await api(ana, 'GET', `${orgA}/imports/${job.id}`)).json).toMatchObject({
+      status: 'IMPORTING',
+      importedRows: 100,
+    });
+    const signal = new AbortController().signal;
+    await Promise.all([validator.importRows(task, signal), validator.importRows(task, signal)]);
+    await validator.importRows(task, signal);
+    expect(await catalog(target)).toHaveLength(250);
+    expect((await api(ana, 'GET', `${orgA}/imports/${job.id}`)).json).toMatchObject({
+      status: 'COMPLETED',
+      importedRows: 250,
+    });
+    await owner.query("update jobs set status = 'SUCCEEDED' where id = $1", [id]);
+  });
+
+  it('publica con las reglas de siempre y deja en borrador lo que supera el límite', async () => {
+    const org = await createOrganization();
+    const boss = await person(org, 'OWNER');
+    const target = await business(org);
+    const csv =
+      'nombre;categoria\nBrocha fina;Pintura\nVer www.ejemplo.com;Pintura\nRodillo nuevo;Pintura\nLija gruesa;Pintura';
+    const job = await preview(csv, target, boss, org);
+    expect((await confirm(job.id, { publish: true }, boss, org)).status).toBe(409);
+    await owner.query(
+      'update organizations set owner_accepted_at = now(), listing_limit = 3 where id = $1',
+      [org],
+    );
+    await owner.query("update businesses set status = 'ACTIVE' where id = $1", [target]);
+    expect((await confirm(job.id, { publish: true }, boss, org)).status).toBe(200);
+    await drain();
+    expect((await catalog(target)).map((item) => item.status)).toEqual([
+      'PUBLISHED',
+      'PENDING_REVIEW',
+      'PUBLISHED',
+      'DRAFT',
+    ]);
+    expect((await api(boss, 'GET', `${org}/imports/${job.id}`)).json).toMatchObject({
+      status: 'COMPLETED',
+      importedRows: 4,
+      notPublished: 1,
+    });
+    // Repetir el archivo no crea nada, aunque una siga en borrador.
+    const update = await preview(csv, target, boss, org);
+    expect(update).toMatchObject({ toSkip: 4, possibleDuplicates: 4 });
+  });
+
+  it('importa 2.000 filas y las publica dentro del tiempo de una tarea', async () => {
+    const org = await createOrganization();
+    const boss = await person(org, 'OWNER');
+    const target = await business(org);
+    await owner.query(
+      'update organizations set owner_accepted_at = now(), listing_limit = 5000 where id = $1',
+      [org],
+    );
+    const lines = Array.from({ length: 2000 }, (_, index) => `Producto grande ${index};Pintura`);
+    const job = await preview(`nombre;categoria\n${lines.join('\n')}`, target, boss, org);
+    await confirm(job.id, { publish: true }, boss, org);
+    const started = Date.now();
+    expect(await runner.runNext()).toBe(true);
+    const seconds = (Date.now() - started) / 1000;
+    expect((await api(boss, 'GET', `${org}/imports/${job.id}`)).json).toMatchObject({
+      status: 'COMPLETED',
+      importedRows: 2000,
+      notPublished: 0,
+    });
+    process.stdout.write(`2.000 filas importadas en ${seconds} s\n`);
+    expect(seconds).toBeLessThan(100);
+  }, 120_000);
+
+  it('una sola a la vez por negocio', async () => {
+    const target = await business(orgA);
+    const [first, second] = [
+      await preview('nombre;categoria\nBrocha fina;Pintura', target),
+      await preview('nombre;categoria\nRodillo nuevo;Pintura', target),
+    ];
+    const results = await Promise.all([confirm(first.id), confirm(second.id)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+    await drain();
+    expect(await catalog(target)).toHaveLength(1);
+  });
+
+  it('se detiene si quien confirmó perdió el acceso o el negocio se archivó', async () => {
+    const admin = await person(orgA, 'ADMIN');
+    const target = await business(orgA);
+    const csv = 'nombre;categoria\nBrocha fina;Pintura';
+    const first = await preview(csv, target, admin);
+    await confirm(first.id, {}, admin);
+    await owner.query("update memberships set status = 'REVOKED' where user_id = $1", [admin.id]);
+    await drain();
+    const state = async (id: string) =>
+      (await api<ImportJob>(ana, 'GET', `${orgA}/imports/${id}`)).json;
+    expect(await state(first.id)).toMatchObject({
+      status: 'FAILED',
+      failureCode: 'PERMISSION_LOST',
+    });
+    const second = await preview(csv, target);
+    await confirm(second.id);
+    await owner.query("update businesses set status = 'ARCHIVED' where id = $1", [target]);
+    await drain();
+    expect(await state(second.id)).toMatchObject({
+      status: 'FAILED',
+      failureCode: 'BUSINESS_ARCHIVED',
+    });
+    expect(await catalog(target)).toEqual([]);
+  });
+
+  it('confirmar exige el permiso y una vista previa lista', async () => {
+    const job = await preview('nombre;categoria\nBrocha fina;Pintura', await business(orgA));
+    expect((await confirm(job.id, {}, employee)).status).toBe(403);
+    expect((await confirm(job.id, {}, beto, orgB)).status).toBe(404);
+    expect((await confirm(job.id, { duplicates: 'OTRA' })).status).toBe(400);
+    expect((await request(beto, 'GET', `${orgB}/imports/${job.id}/errors.csv`)).status).toBe(404);
+    await run(job.id);
+    expect((await confirm(job.id)).status).toBe(409);
   });
 });
 
@@ -359,7 +688,7 @@ describe('reintentos y limpieza', () => {
     );
     await owner.query('alter table import_jobs enable trigger import_jobs_updated_at');
     await owner.query(
-      "update import_jobs set status = 'COMPLETED', finished_at = now() - interval '91 days' where id = $1",
+      "update import_jobs set status = 'COMPLETED', confirmed_by = created_by, confirmed_at = now(), finished_at = now() - interval '91 days' where id = $1",
       [old.id],
     );
     await owner.query("update import_jobs set status = 'VALIDATING' where id = $1", [dead.id]);

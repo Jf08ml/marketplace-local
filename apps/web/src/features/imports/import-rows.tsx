@@ -3,12 +3,20 @@ import type { ImportRow } from '@marketplace/contracts';
 import { Badge, Card } from '@/components/ui/card';
 import { describeRow, SKIP_MESSAGES } from './labels';
 
-/** Filas del archivo con lo que pasaría con cada una. */
-export function ImportRows({ orgId, rows }: { orgId: string; rows: ImportRow[] }) {
+/** Filas del archivo con lo que pasaría, o pasó, con cada una. */
+export function ImportRows({
+  orgId,
+  rows,
+  stopped,
+}: {
+  orgId: string;
+  rows: ImportRow[];
+  stopped: boolean;
+}) {
   return (
     <ul className="grid gap-3">
       {rows.map((row) => {
-        const { label, tone } = describeRow(row);
+        const { label, tone } = describeRow(row, stopped);
         const { nombre, codigo, precio, tipo_precio, categoria } = row.values;
         const details = [
           codigo && `Código ${codigo}`,
@@ -32,14 +40,15 @@ export function ImportRows({ orgId, rows }: { orgId: string; rows: ImportRow[] }
                   href={`/panel/${orgId}/publicaciones/${row.listingId}`}
                   className="py-1 text-sm text-brand-700 underline"
                 >
-                  Ver la publicación actual
+                  Ver la publicación
                 </Link>
               )}
               {row.errors.length > 0 && (
                 <ul className="grid gap-1 text-sm">
                   {row.errors.map(({ column, message, receivedValue }, index) => (
                     <li key={index} className="break-words">
-                      <strong>{column}:</strong> {message}
+                      {column && <strong>{column}: </strong>}
+                      {message}
                       {receivedValue && (
                         <span className="text-muted"> Venía «{receivedValue}».</span>
                       )}

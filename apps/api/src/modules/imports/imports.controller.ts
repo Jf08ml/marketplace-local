@@ -1,12 +1,14 @@
 import { Controller, Get, HttpCode, Param, Post, StreamableFile } from '@nestjs/common';
 import { ApiProduces } from '@nestjs/swagger';
 import {
+  confirmImportSchema,
   createImportSchema,
   importListSchema,
   importRowListSchema,
   importSchema,
   IMPORT_TYPES,
   listImportRowsSchema,
+  type ConfirmImportInput,
   type CreateImportInput,
   type ListImportRowsInput,
   type Organization,
@@ -88,6 +90,34 @@ export class ImportsController {
     @ZodQuery(listImportRowsSchema) query: ListImportRowsInput,
   ) {
     return this.imports.rows(actor(session, org), importId, query);
+  }
+
+  /** Errores por fila, para corregir el archivo y volver a subirlo. */
+  @Get(':importId/errors.csv')
+  @OrganizationAccess('imports.run')
+  @ApiProduces(CSV)
+  @ApiResult(200, null, 401, 403, 404)
+  async errors(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('importId', UuidPipe) importId: string,
+  ) {
+    const report = await this.imports.errors(actor(session, org), importId);
+    return download(report, CSV, 'errores-de-importacion.csv');
+  }
+
+  /** Importa en segundo plano las filas válidas. Los avances se ven en la misma importación. */
+  @Post(':importId/confirm')
+  @HttpCode(200)
+  @OrganizationAccess('imports.run')
+  @ApiResult(200, importSchema, 400, 401, 403, 404, 409)
+  confirm(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @Param('importId', UuidPipe) importId: string,
+    @ZodBody(confirmImportSchema) body: ConfirmImportInput,
+  ) {
+    return this.imports.confirm(actor(session, org), importId, body);
   }
 
   /** Descarta la vista previa. No hay nada que deshacer. */

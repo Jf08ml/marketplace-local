@@ -69,6 +69,8 @@ export const IMPORT_ROW_STATUSES = [
   'SKIPPED',
 ] as const;
 export const IMPORT_OPERATIONS = ['CREATE', 'UPDATE'] as const;
+/** Qué hacer con lo que parece repetido y no se puede identificar por código. */
+export const IMPORT_POLICIES = ['SKIP_DUPLICATES', 'CREATE_ALL'] as const;
 export const IMPORT_SKIP_REASONS = ['POSSIBLE_DUPLICATE', 'ARCHIVED_LISTING'] as const;
 export const REPORT_TARGETS = ['LISTING', 'BUSINESS'] as const;
 export const REPORT_REASONS = [

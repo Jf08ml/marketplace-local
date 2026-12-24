@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { ImportRowGroup, ListImportRowsInput } from '@marketplace/contracts';
+import type {
+  ConfirmImportInput,
+  ImportRowGroup,
+  ListImportRowsInput,
+} from '@marketplace/contracts';
 import {
   and,
   arrayContains,
@@ -29,6 +33,7 @@ const summary = {
   totalRows: importJobs.totalRows,
   validRows: importJobs.validRows,
   invalidRows: importJobs.invalidRows,
+  importedRows: importJobs.importedRows,
   createdAt: importJobs.createdAt,
 };
 
@@ -37,7 +42,7 @@ const GROUPS: Record<ImportRowGroup, SQL> = {
   CREATE: eq(operation, 'CREATE'),
   UPDATE: eq(operation, 'UPDATE'),
   SKIP: sql`${skipReason} is not null`,
-  INVALID: eq(status, 'INVALID'),
+  INVALID: inArray(status, ['INVALID', 'FAILED']),
 };
 
 /** Sin filtro de organización a propósito: RLS limita las filas a la activa. */
@@ -52,6 +57,10 @@ export class ImportsRepository {
 
   async cancel(tx: Transaction, importId: string) {
     await tx.execute(sql`select app.cancel_import(${importId})`);
+  }
+
+  async confirm(tx: Transaction, importId: string, { publish, duplicates }: ConfirmImportInput) {
+    await tx.execute(sql`select app.confirm_import(${importId}, ${publish}, ${duplicates})`);
   }
 
   list(tx: Transaction) {
@@ -92,7 +101,16 @@ export class ImportsRepository {
     const count = (group: ImportRowGroup) =>
       sql<number>`(count(*) filter (where ${GROUPS[group]}))::integer`;
     const [counts] = await tx
-      .select({ toCreate: count('CREATE'), toUpdate: count('UPDATE'), toSkip: count('SKIP') })
+      .select({
+        toCreate: count('CREATE'),
+        toUpdate: count('UPDATE'),
+        toSkip: count('SKIP'),
+        failedRows: sql<number>`(count(*) filter (where ${status} = 'FAILED'))::integer`,
+        possibleDuplicates: sql<number>`(count(*) filter (where ${skipReason} = 'POSSIBLE_DUPLICATE'))::integer`,
+        notPublished: sql<number>`(
+          select count(*)::integer from import_errors e
+          where e.import_job_id = ${importId} and e.code = 'NOT_PUBLISHED')`,
+      })
       .from(importJobRows)
       .where(eq(importJobRows.importJobId, importId));
     return counts!;
@@ -142,6 +160,22 @@ export class ImportsRepository {
       .from(importErrors)
       .where(inArray(importErrors.importJobRowId, rowIds))
       .orderBy(asc(importErrors.id));
+  }
+
+  /** Un renglón por error, con lo que identifica al producto. */
+  errorReport(tx: Transaction, importId: string) {
+    return tx
+      .select({
+        rowNumber: importJobRows.rowNumber,
+        values: importJobRows.rawData,
+        column: importErrors.columnName,
+        receivedValue: importErrors.receivedValue,
+        message: importErrors.message,
+      })
+      .from(importErrors)
+      .innerJoin(importJobRows, eq(importJobRows.id, importErrors.importJobRowId))
+      .where(and(eq(importErrors.importJobId, importId), GROUPS.INVALID))
+      .orderBy(asc(importJobRows.rowNumber), asc(importErrors.id));
   }
 
   /** Nombres que acepta la columna `categoria`. */

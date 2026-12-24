@@ -1,15 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   IMPORT_COLUMNS,
+  type ConfirmImportInput,
   type CreateImportInput,
   type ImportJob,
   type ImportList,
   type ImportRowList,
   type ListImportRowsInput,
 } from '@marketplace/contracts';
-import { translateDatabaseError } from '../../common/database-error.js';
+import { translateDatabaseError, violatedConstraint } from '../../common/database-error.js';
 import { DatabaseService, type Transaction } from '../../database/database.service.js';
 import { RateLimiter } from '../auth/index.js';
+import { errorReport } from './error-report.js';
 import { IMPORT_ERRORS } from './import-errors.js';
 import { ImportsRepository, ROWS_PAGE_SIZE } from './imports.repository.js';
 import { xlsxTemplate } from './template.js';
@@ -51,6 +53,22 @@ export class ImportsService {
     return this.run(actor, async (tx) => {
       await this.repository.cancel(tx, importId);
       return this.require(tx, importId);
+    });
+  }
+
+  confirm(actor: Actor, importId: string, input: ConfirmImportInput): Promise<ImportJob> {
+    return this.run(actor, async (tx) => {
+      await this.repository.confirm(tx, importId, input);
+      return this.require(tx, importId);
+    });
+  }
+
+  errors(actor: Actor, importId: string): Promise<Buffer> {
+    return this.run(actor, async (tx) => {
+      if (!(await this.repository.find(tx, importId))) {
+        throw new NotFoundException(IMPORT_ERRORS.IMPORT_NOT_FOUND);
+      }
+      return errorReport(await this.repository.errorReport(tx, importId));
     });
   }
 
@@ -107,6 +125,9 @@ export class ImportsService {
 
   private run<T>({ userId, orgId }: Actor, work: (tx: Transaction) => Promise<T>): Promise<T> {
     return this.db.asOrganization(userId, orgId, work).catch((error: unknown) => {
+      if (violatedConstraint(error) === 'import_jobs_running_unique') {
+        throw new ConflictException(IMPORT_ERRORS.IMPORT_RUNNING);
+      }
       throw translateDatabaseError(error, IMPORT_ERRORS);
     });
   }

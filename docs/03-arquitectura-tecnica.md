@@ -120,7 +120,8 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `GET` · `POST /v1/orgs/:orgId/imports` · `GET .../:id` · `/:id/rows` | `imports.run` | Importaciones recientes, crear desde un archivo ya subido, vista previa y sus filas, 50 por página (S4-03) |
 | `POST /v1/orgs/:orgId/imports/:id/cancel` | `imports.run` | Descartar la vista previa (S4-03) |
 | `GET /v1/orgs/:orgId/imports/template.xlsx` · `/template.csv` | `imports.run` | Plantillas (S4-03) |
-| `POST /v1/orgs/:orgId/imports/:id/confirm` | `imports.run` | Importar (S4-04) |
+| `POST /v1/orgs/:orgId/imports/:id/confirm` | `imports.run` | Importar; publicar exige además `listings.publish` (S4-04) |
+| `GET /v1/orgs/:orgId/imports/:id/errors.csv` | `imports.run` | Errores por fila (S4-04) |
 | `POST /v1/orgs/:orgId/requests/:id/quotes` | `quotes.manage` | Cotizar |
 | `POST /v1/orgs/:id/media/uploads` · `/media/:id/complete` · `GET /media/:id` | Miembro con el permiso del propósito | Obtener subida firmada, avisar que terminó y consultar el estado (S2-06). La de consumidores llega con las solicitudes |
 | `PUT` · `DELETE /v1/orgs/:id/businesses/:id/logo` | `business.manage` | Asociar o quitar el logo |
@@ -446,7 +447,7 @@ Hay dos problemas distintos: **reintentar** la misma importación y **volver a s
 | Situación | Fila con código | Fila sin código |
 |---|---|---|
 | Identidad | `(business_id, external_ref)` | Ninguna estable |
-| Reintento del worker | Repite la misma actualización | `source_import_row_id` único impide crear dos veces |
+| Reintento del worker | Repite la misma actualización | Cada bloque crea la publicación y marca su fila en la misma transacción: nunca se crea dos veces |
 | Producto sin coincidencias | Crea | Crea |
 | Ya existe | **Actualiza** los campos informados | **Nunca actualiza**; se omite por defecto |
 | Repetida en el archivo | Ambas inválidas | Se crea la primera y se omiten las demás |
@@ -459,6 +460,7 @@ Hay dos problemas distintos: **reintentar** la misma importación y **volver a s
 - Si se añade un código a un producto cargado antes sin él, la coincidencia se trata como posible duplicado: por defecto se omite y se pide poner el código en la publicación existente. No se vinculan automáticamente.
 
 - Los errores exportados neutralizan celdas que empiezan por `=`, `+`, `-` o `@`.
+- La importación se ejecuta con los permisos de quien confirmó, comprobados en cada bloque. Si los perdió o el negocio se archivó, se detiene y conserva lo ya importado.
 
 ## 12. Tareas asíncronas
 

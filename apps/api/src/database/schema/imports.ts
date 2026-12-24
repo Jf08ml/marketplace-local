@@ -2,6 +2,7 @@ import {
   IMPORT_FAILURES,
   IMPORT_FORMATS,
   IMPORT_OPERATIONS,
+  IMPORT_POLICIES,
   IMPORT_ROW_STATUSES,
   IMPORT_SKIP_REASONS,
   IMPORT_STATUSES,
@@ -9,6 +10,7 @@ import {
 } from '@marketplace/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -17,6 +19,7 @@ import {
   pgTable,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { businesses } from './businesses.js';
@@ -31,7 +34,6 @@ const organizationId = () =>
     .notNull()
     .references(() => organizations.id);
 
-/** Lo que solo usa la confirmación (publicar, política, contadores) llega con S4-04. */
 export const importJobs = pgTable(
   'import_jobs',
   {
@@ -53,6 +55,13 @@ export const importJobs = pgTable(
     totalRows: integer().notNull().default(0),
     validRows: integer().notNull().default(0),
     invalidRows: integer().notNull().default(0),
+    importedRows: integer().notNull().default(0),
+    /** Solo afecta a las publicaciones nuevas. */
+    publishOnImport: boolean().notNull().default(false),
+    unidentifiedPolicy: text({ enum: IMPORT_POLICIES }).notNull().default('SKIP_DUPLICATES'),
+    /** Quién confirmó: la importación se ejecuta con sus permisos. */
+    confirmedBy: uuid().references(() => users.id),
+    confirmedAt: instant(),
     finishedAt: instant(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -70,9 +79,17 @@ export const importJobs = pgTable(
     index('import_jobs_business_file_idx').on(t.businessId, t.fileSha256),
     index('import_jobs_open_idx')
       .on(t.updatedAt)
-      .where(sql`${t.status} in ('UPLOADED', 'VALIDATING', 'READY')`),
+      .where(sql`${t.status} in ('UPLOADED', 'VALIDATING', 'READY', 'IMPORTING')`),
+    uniqueIndex('import_jobs_running_unique')
+      .on(t.businessId)
+      .where(sql`${t.status} = 'IMPORTING'`),
     check('import_jobs_format_check', oneOf(t.format, IMPORT_FORMATS)),
     check('import_jobs_status_check', oneOf(t.status, IMPORT_STATUSES)),
+    check('import_jobs_policy_check', oneOf(t.unidentifiedPolicy, IMPORT_POLICIES)),
+    check(
+      'import_jobs_confirmed_check',
+      sql`${t.status} not in ('IMPORTING', 'COMPLETED', 'COMPLETED_WITH_ERRORS') or (${t.confirmedBy} is not null and ${t.confirmedAt} is not null)`,
+    ),
     check('import_jobs_failure_check', oneOf(t.failureCode, IMPORT_FAILURES)),
     check(
       'import_jobs_failed_check',

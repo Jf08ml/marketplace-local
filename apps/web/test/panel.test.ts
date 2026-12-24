@@ -159,6 +159,10 @@ const importJob = {
   totalRows: 3,
   validRows: 2,
   invalidRows: 1,
+  importedRows: 0,
+  failedRows: 0,
+  possibleDuplicates: 1,
+  notPublished: 0,
   createdAt: '2026-12-20T15:00:00.000Z',
   failureCode: null,
   columns: [
@@ -512,6 +516,9 @@ describe('importación', () => {
     expect(body).toContain('nombre («Producto»)');
     expect(body).toContain('desde=4');
     expect(body).toContain('Descartar');
+    expect(body).toContain('Importar 1 producto');
+    expect(body).toContain('lo que parece repetido');
+    expect(body).toContain(`/api/v1/orgs/${OWNED}/imports/${IMPORT}/errors.csv`);
     const errors = await get(page(OWNED, `/${IMPORT}?filas=errores`));
     expect(errors.body).toContain('Tubo &lt;malo&gt;');
     expect(errors.body).toContain('1,5');
@@ -525,10 +532,28 @@ describe('importación', () => {
     shownImport = { ...importJob, status: 'VALIDATING', totalRows: 0 };
     expect((await get(page(OWNED, `/${IMPORT}`))).body).toContain('Revisando el archivo');
     expect(calls.filter((path) => path.includes('/rows'))).toEqual([]);
+    shownImport = { ...importJob, status: 'IMPORTING' };
+    expect((await get(page(OWNED, `/${IMPORT}`))).body).toContain('Importando…');
+    expect(calls.filter((path) => path.includes('/rows'))).toEqual([]);
     shownImport = { ...importJob, status: 'FAILED', failureCode: 'OLD_EXCEL', totalRows: 0 };
     const { body } = await get(page(OWNED, `/${IMPORT}`));
     expect(body).toContain('Excel antiguo');
     expect(body).not.toContain('Descartar');
+  });
+
+  it('al terminar muestra el resultado y ya no deja confirmar', async () => {
+    shownImport = {
+      ...importJob,
+      status: 'COMPLETED_WITH_ERRORS',
+      importedRows: 2,
+      notPublished: 1,
+    };
+    const { body } = await get(page(OWNED, `/${IMPORT}`));
+    for (const text of ['2 productos', 'Creadas', 'Descargar errores', 'sin publicar']) {
+      expect(body).toContain(text);
+    }
+    expect(body).not.toContain('Descartar');
+    expect(body).not.toContain('Importar 1 producto');
   });
 
   it('un empleado no puede importar', async () => {

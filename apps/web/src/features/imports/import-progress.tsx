@@ -4,14 +4,24 @@ import { useEffect, useState } from 'react';
 import type { ImportJob } from '@marketplace/contracts';
 import { Alert } from '@/components/ui/alert';
 import { api } from '@/lib/api';
+import { countProducts } from './labels';
 
 const POLL_MS = 2_000;
 const SLOW_MS = 60_000;
 
-/** Pregunta por el estado hasta que termine la revisión y entonces actualiza la página. */
-export function ImportProgress({ orgId, importId }: { orgId: string; importId: string }) {
+/** Pregunta por el estado hasta que termine la revisión o la importación y entonces actualiza la página. */
+export function ImportProgress({
+  orgId,
+  importId,
+  importing,
+}: {
+  orgId: string;
+  importId: string;
+  importing: boolean;
+}) {
   const router = useRouter();
   const [slow, setSlow] = useState(false);
+  const [imported, setImported] = useState(0);
 
   useEffect(() => {
     const started = Date.now();
@@ -20,9 +30,12 @@ export function ImportProgress({ orgId, importId }: { orgId: string; importId: s
     async function check() {
       const result = await api<ImportJob>(`v1/orgs/${orgId}/imports/${importId}`);
       if (stopped) return;
-      if (result.ok && !['UPLOADED', 'VALIDATING'].includes(result.data.status)) {
-        router.refresh();
-        return;
+      if (result.ok) {
+        if (!['UPLOADED', 'VALIDATING', 'IMPORTING'].includes(result.data.status)) {
+          router.refresh();
+          return;
+        }
+        setImported(result.data.importedRows);
       }
       if (Date.now() - started > SLOW_MS) setSlow(true);
       timer = setTimeout(() => void check(), POLL_MS);
@@ -35,10 +48,11 @@ export function ImportProgress({ orgId, importId }: { orgId: string; importId: s
   }, [orgId, importId, router]);
 
   return (
-    <Alert title="Revisando el archivo…">
+    <Alert title={importing ? 'Importando…' : 'Revisando el archivo…'}>
       {slow
         ? 'Está tardando más de lo normal. Puedes salir y volver más tarde: queda en «Importaciones recientes».'
         : 'Suele tardar unos segundos.'}
+      {imported > 0 && ` Van ${countProducts(imported)}.`}
     </Alert>
   );
 }
