@@ -10,6 +10,7 @@ import type {
   SearchResults,
 } from '@marketplace/contracts';
 import { publicGet } from '@/lib/public-api';
+import { distinctNames } from './search-filters';
 
 const CATALOG_SECONDS = 300;
 
@@ -47,9 +48,11 @@ export const loadCategories = cache(async () => {
   return categories?.items ?? [];
 });
 
+/** Con nombres que se distinguen entre sí. */
 export async function loadNeighborhoods(city: string): Promise<Neighborhood[]> {
   const path = `cities/${city}/neighborhoods`;
-  return (await publicGet<{ items: Neighborhood[] }>(path, CATALOG_SECONDS))?.items ?? [];
+  const list = await publicGet<{ items: Neighborhood[] }>(path, CATALOG_SECONDS);
+  return distinctNames(list?.items ?? []);
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

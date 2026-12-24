@@ -4,7 +4,13 @@ import {
   searchListingsSchema,
 } from '@marketplace/contracts';
 import { describe, expect, it } from 'vitest';
-import { MAX_SEARCH_LENGTH, readPrice, readSearch, searchPath } from './search-filters';
+import {
+  distinctNames,
+  MAX_SEARCH_LENGTH,
+  readPrice,
+  readSearch,
+  searchPath,
+} from './search-filters';
 
 const catalogs = {
   city: { id: '1', name: 'Neiva', slug: 'neiva', department: 'Huila', isActive: true },
@@ -30,6 +36,17 @@ describe('precio escrito', () => {
     ['-5', null],
     ['veinte', null],
   ])('«%s»', (text, expected) => expect(readPrice(text)).toBe(expected));
+});
+
+it('solo los barrios repetidos llevan su comuna', () => {
+  const item = (name: string, zone: string | null) => ({ id: '1', name, slug: 'x', zone });
+  expect(
+    distinctNames([
+      item('Altico', 'Comuna 3'),
+      item('El Dorado', 'Comuna 8'),
+      item('El Dorado', 'Comuna 9'),
+    ]).map(({ name }) => name),
+  ).toEqual(['Altico', 'El Dorado (Comuna 8)', 'El Dorado (Comuna 9)']);
 });
 
 describe('búsqueda desde la dirección', () => {

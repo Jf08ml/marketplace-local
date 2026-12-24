@@ -116,7 +116,11 @@ const catalogs: Record<string, unknown> = {
     ],
   },
   'cities/neiva/neighborhoods': {
-    items: [{ id: 'n1', name: 'Altico', slug: 'altico', zone: null }],
+    items: [
+      { id: 'n1', name: 'Altico', slug: 'altico', zone: 'Comuna 3' },
+      { id: 'n2', name: 'El Dorado', slug: 'el-dorado-comuna-8', zone: 'Comuna 8' },
+      { id: 'n3', name: 'El Dorado', slug: 'el-dorado-comuna-9', zone: 'Comuna 9' },
+    ],
   },
   pages: {
     businesses: [business.slug],
@@ -359,6 +363,13 @@ describe('buscar', () => {
     const { body } = await get('/buscar?q=aspa&barrio=altico');
     expect(body).toContain('<option value="altico" selected="">');
     expect(body).toMatch(/name="q"[^>]*value="aspa"|value="aspa"[^>]*name="q"/);
+  });
+
+  it('distingue los barrios con el mismo nombre', async () => {
+    const { body } = await get('/buscar?q=aspa&barrio=el-dorado-comuna-8');
+    expect(body).toContain('Quitar filtro: El Dorado (Comuna 8)');
+    expect(body).toContain('>El Dorado (Comuna 9)</option>');
+    expect(body).toContain('>Altico</option>');
   });
 
   it('sin texto o con un precio mal escrito no busca', async () => {

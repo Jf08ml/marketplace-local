@@ -34,6 +34,15 @@ export function readPrice(text: string): number | null | undefined {
   return price <= MAX_PRICE ? price : null;
 }
 
+/** Hay barrios con el mismo nombre en varias comunas: a esos se les añade cuál es. */
+export function distinctNames(items: Neighborhood[]): Neighborhood[] {
+  const seen = new Map<string, number>();
+  for (const { name } of items) seen.set(name, (seen.get(name) ?? 0) + 1);
+  return items.map((item) =>
+    item.zone && seen.get(item.name)! > 1 ? { ...item, name: `${item.name} (${item.zone})` } : item,
+  );
+}
+
 const money = (value: number) => `$ ${value.toLocaleString('es-CO')}`;
 
 /**
