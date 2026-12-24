@@ -15,6 +15,7 @@ import { MailModule } from './modules/mail/mailer.js';
 import { MediaModule } from './modules/media/index.js';
 import { ModerationModule } from './modules/moderation/moderation.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
+import { SearchModule } from './modules/search/index.js';
 import { TerritoryModule } from './modules/territory/territory.module.js';
 
 @Module({
@@ -54,6 +55,7 @@ import { TerritoryModule } from './modules/territory/territory.module.js';
     MediaModule,
     BusinessesModule,
     ModerationModule,
+    SearchModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
 })

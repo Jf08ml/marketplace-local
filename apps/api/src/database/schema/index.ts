@@ -9,3 +9,4 @@ export * from './businesses.js';
 export * from './services.js';
 export * from './listings.js';
 export * from './verifications.js';
+export * from './search.js';

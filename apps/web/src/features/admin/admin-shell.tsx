@@ -6,6 +6,7 @@ const LINKS = [
   { id: 'verificaciones', label: 'Verificaciones' },
   { id: 'publicaciones', label: 'Publicaciones' },
   { id: 'organizaciones', label: 'Organizaciones' },
+  { id: 'sinonimos', label: 'Sinónimos' },
 ] as const;
 
 /** Marco de la administración de la plataforma. */

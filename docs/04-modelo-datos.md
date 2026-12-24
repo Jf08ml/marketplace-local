@@ -409,15 +409,15 @@ Cada movimiento y su saldo se escribirán en la misma transacción.
 
 | Campo | Tipo | Reglas |
 |---|---|---|
-| business_id, category_id, city_id | uuid | Copias para filtrar |
-| listing_type | text | |
-| normalized_text | text | GIN `gin_trgm_ops` |
+| organization_id | uuid | FK |
+| normalized_text | text | Como suena; GIN `gin_trgm_ops` |
 | search_vector | tsvector | GIN |
-| min_price | numeric(14,2)? | B-tree |
-| quality_score | real | Fotos, precio, descripción y vigencia |
+| quality_score | real | Fotos, precio y descripción |
 | indexed_at | timestamptz | |
 
-**`search_synonyms`** [A]: term text, expansion text, direction (`ONE_WAY`, `TWO_WAY`), category_id FK?, is_active. `UNIQUE NULLS NOT DISTINCT (term, expansion, category_id)`; GIN trigram en `term`.
+No copia negocio, categoría, ciudad, tipo ni precio (S3-04): se leen de las vistas públicas, así un índice atrasado no filtra con datos viejos y un negocio puede aparecer en varias ciudades. La vigencia tampoco se copia, porque cambia con el paso de los días.
+
+**`search_synonyms`**: term text, expansion text, two_way boolean, created_at, created_by FK?. Único por `(lower(term), lower(expansion))`. Se quitan en vez de desactivarse; la auditoría conserva el cambio. Sin categoría por ahora: se añadirá si un sinónimo real la necesita.
 
 **`search_term_reviews`**: PK normalized_query text, classification (`NO_SUPPLY`, `MISSING_SYNONYM`, `TYPO`, `OUT_OF_SCOPE`, `SPAM`), notes text?, reviewed_by FK, reviewed_at.
 
@@ -682,7 +682,7 @@ Al público, las reseñas llegan por una vista con las publicadas y sin identida
 | `users`, `user_profiles`, `user_consents` | ❌ | Los propios | ƒ para el aviso de la tarea | Lee estado; datos de contacto ƒ con motivo |
 | Autenticación | ❌ | ❌ | ❌ | ❌ |
 
-La matriz es el destino: `app_worker` y `app_platform` reciben cada acceso en la tarea que lo use. `app_platform` lee negocios, ubicaciones y publicaciones desde S3-02; `app_worker` los leerá con S3-04.
+La matriz es el destino: `app_worker` y `app_platform` reciben cada acceso en la tarea que lo use. `app_platform` lee negocios, ubicaciones y publicaciones desde S3-02; `app_worker` no lee publicaciones ni el índice: S3-04 usa una función limitada a la publicación de su tarea. El público consulta los sinónimos solo mediante `pub.search_terms`.
 
 `app_auth` accede a las tablas de autenticación y a los campos necesarios de `users`. Los permisos finos, como `imports.run`, se comprueban en la API y dentro de cada función de escritura.
 

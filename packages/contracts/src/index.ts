@@ -7,6 +7,7 @@ export * from './media.js';
 export * from './organizations.js';
 export * from './position.js';
 export * from './public.js';
+export * from './search.js';
 export * from './services.js';
 export * from './statuses.js';
 export * from './territory.js';

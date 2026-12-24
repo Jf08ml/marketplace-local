@@ -5,7 +5,7 @@ import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { DatabaseService } from '../src/database/database.service.js';
@@ -130,6 +130,11 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await owner.end();
+});
+
+// Otras pruebas dejan publicaciones por indexar.
+beforeEach(async () => {
+  while (await runner.runNext());
 });
 
 describe('subir y procesar', () => {

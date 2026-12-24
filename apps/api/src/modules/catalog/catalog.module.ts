@@ -19,6 +19,6 @@ import { ServiceTypesController } from './service-types.controller.js';
     PublicListingsController,
   ],
   providers: [ListingsService, ListingsRepository, PublicListingsService],
-  exports: [ListingsService],
+  exports: [ListingsService, PublicListingsService],
 })
 export class CatalogModule {}

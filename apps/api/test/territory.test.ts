@@ -146,6 +146,11 @@ describe('acceso a los catálogos', () => {
       { table_name: 'cities', columns: 'id,name,slug,department,is_active' },
       { table_name: 'listing_images', columns: 'listing_id,position,variants' },
       {
+        table_name: 'listing_search_documents',
+        columns:
+          'listing_id,business_id,category_id,listing_type,last_confirmed_at,normalized_text,search_vector,quality_score',
+      },
+      {
         table_name: 'listings',
         columns:
           'id,business_id,category_id,listing_type,slug,title,description,brand,model_reference,last_confirmed_at',

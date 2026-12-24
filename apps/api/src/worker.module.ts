@@ -4,6 +4,7 @@ import { ENV, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { JobsModule } from './modules/jobs/index.js';
 import { StorageModule } from './modules/media/index.js';
+import { SearchIndexModule } from './modules/search/search-index.module.js';
 
 @Global()
 @Module({ providers: [{ provide: ENV, useFactory: () => loadWorkerEnv() }], exports: [ENV] })
@@ -20,6 +21,7 @@ class WorkerConfigModule {}
     DatabaseModule,
     JobsModule,
     StorageModule,
+    SearchIndexModule,
   ],
 })
 export class WorkerModule {}

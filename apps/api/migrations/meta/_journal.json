@@ -190,6 +190,20 @@
       "when": 1798056341258,
       "tag": "0026_public_listings",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798063062998,
+      "tag": "0027_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798063066542,
+      "tag": "0028_search_access",
+      "breakpoints": true
     }
   ]
 }

@@ -89,7 +89,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 
 | Método y ruta | Acceso | Uso |
 |---|---|---|
-| `GET /v1/public/search` | Público | Búsqueda con filtros y cursor |
+| `GET /v1/public/search` | Público | Búsqueda con filtros y cursor (S3-04): texto, ciudad, categoría, tipo, precio, disponibilidad y barrio |
 | `GET /v1/public/businesses/:slug` · `/listings/:slug` | Público | Páginas públicas |
 | `GET /v1/public/listings?business=` o `?city=&category=` | Público | Publicaciones de un negocio, o de una categoría en una ciudad, de a 24 |
 | `GET /v1/public/pages` | Público | Páginas con contenido, para el mapa del sitio |
@@ -124,6 +124,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `/v1/admin/verifications` · `/:id` · `/:id/take` · `/:id/decision` | Administrador de plataforma | Bandeja, detalle, tomar y decidir (S3-02) |
 | `/v1/admin/listings` · `/:id` · `/:id/decision` | Administrador de plataforma | Publicaciones retenidas por una alerta (S3-02) |
 | `/v1/admin/organizations` · `/:id` · `/:id/owner-invitation` · `/:id/listing-limit` · `/:id/legal-info` | Administrador de plataforma | Buscar, alta asistida, invitar al propietario, límite y datos legales con motivo (S3-02) |
+| `/v1/admin/synonyms` · `/:id` | Administrador de plataforma | Listar, agregar y quitar sinónimos (S3-04) |
 | Resto de `/v1/admin/*` | Administrador de plataforma | Reportes, sanciones y operación |
 
 Los estados cambian mediante acciones explícitas, no con un `PATCH status`.
@@ -402,11 +403,17 @@ Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-p
 
 **Índice:** `listing_search_documents` contiene una fila por publicación, preparada por el worker.
 
-1. **Normalizar:** minúsculas, sin tildes, espacios y símbolos uniformes.
+1. **Normalizar:** minúsculas, sin tildes, espacios y símbolos uniformes, y singular de los plurales en -as y -os. Una medida (`1/2`, `2,5`) es una sola palabra.
 2. **Expandir:** aplicar sinónimos exactos o muy parecidos, por ejemplo `cuchiya` ≈ `cuchilla` → `aspa`.
-3. **Consultar:** texto completo en español con pesos (título A; marca, referencia y categoría B; descripción C), más `pg_trgm` para errores. Las referencias técnicas usan además una configuración sin raíces de palabras.
+3. **Consultar:** texto completo en español con pesos (título A; marca, referencia y categoría B; descripción C), más `pg_trgm` para errores. El parecido se mide sobre cómo suena la palabra (`ll`=`y`, `b`=`v`, `s`=`c`=`z`), y solo si la palabra exacta tiene menos de 3 resultados; nunca con números ni palabras de menos de 4 letras. Deben coincidir al menos el 60 % de las palabras. Las referencias técnicas usan además una configuración sin raíces de palabras.
 4. **Filtrar:** contra las vistas públicas, así una suspensión se aplica de inmediato.
-5. **Ordenar:** relevancia textual, disponibilidad general confirmada por el negocio, distancia y calidad de la ficha. Los pesos se ajustan con un conjunto de unas 50 consultas reales.
+5. **Ordenar:** palabras encontradas, relevancia textual, disponibilidad general confirmada por el negocio, distancia y calidad de la ficha. Los pesos se ajustan con un conjunto de unas 50 consultas reales.
+
+**Reindexación (S3-04):** guardar una publicación publicada crea `search.reindex-listing` en la misma transacción. La función SQL de la tarea prepara el texto; el worker no lee publicaciones ni el índice. Un índice atrasado solo afecta el texto: precio, disponibilidad y visibilidad se leen siempre de las vistas públicas.
+
+**Medición (S3-04):** con 10.000 publicaciones ficticias en un equipo local, p95 de 236 ms en la API con 5 búsquedas a la vez. Falta medir en staging. Los pesos son provisionales hasta reunir las consultas reales.
+
+**Barrio:** cuentan los negocios que muestran estar allí o que declaran atender el barrio o la ciudad. Un radio de cobertura no cuenta, porque ayudaría a ubicar su centro.
 
 Los sinónimos se aplican al buscar, no al indexar: se corrigen desde `/admin` sin reconstruir el índice.
 

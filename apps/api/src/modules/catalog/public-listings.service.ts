@@ -7,8 +7,8 @@ import type {
   PublicListingList,
   PublicPages,
 } from '@marketplace/contracts';
-import { sql } from 'drizzle-orm';
-import { DatabaseService } from '../../database/database.service.js';
+import { sql, type SQL } from 'drizzle-orm';
+import { DatabaseService, type Transaction } from '../../database/database.service.js';
 import { PublicBusinessesService } from '../businesses/index.js';
 import { Storage } from '../media/index.js';
 import { PAGE_SIZE } from './listings.repository.js';
@@ -18,7 +18,7 @@ type ListingRow = Distribute<PublicListing, 'images' | 'business'> & {
   images: Image[];
   businessSlug: string;
 };
-type CardRow = PublicListingCard & { cover: Image | null; cursor: string };
+type CardRow = PublicListingCard & { cover: Image | null; id: string };
 
 /** Límite del protocolo por archivo: 50.000 direcciones entre todas. */
 const MAX_PAGES = 20_000;
@@ -79,34 +79,42 @@ export class PublicListingsService {
               on city.id = bc.city_id and city.is_active
               where bc.business_id = b.id and city.slug = ${input.city})`;
     return this.db.asPublic(async (tx) => {
-      const { rows } = await tx.execute<CardRow & Record<string, unknown>>(sql`
-        select l.slug, l.listing_type as "type", l.title, i.variants as "cover",
-          coalesce(p.price_type, s.pricing_model) as "priceType",
-          coalesce(p.price_amount, s.price_amount)::float8 as "priceAmount", p.availability,
-          json_build_object('name', b.name, 'slug', b.slug, 'verified', b.is_verified) as "business",
-          l.id as "cursor"
-        from pub.listings l
-        join pub.businesses b on b.id = l.business_id
-        left join pub.product_offers p on p.listing_id = l.id
-        left join pub.service_offers s on s.listing_id = l.id
-        left join pub.listing_images i on i.listing_id = l.id and i.position = 0
-        where ${filter} ${input.cursor ? sql`and l.id < ${input.cursor}` : sql``}
-        order by l.id desc limit ${PAGE_SIZE + 1}`);
+      const rows = await this.selectCards(
+        tx,
+        sql`${filter} ${input.cursor ? sql`and l.id < ${input.cursor}` : sql``}
+          order by l.id desc limit ${PAGE_SIZE + 1}`,
+      );
       const page = rows.slice(0, PAGE_SIZE);
       return {
-        items: page.map((row) => ({
-          slug: row.slug,
-          type: row.type,
-          title: row.title,
-          cover: row.cover && this.storage.publicUrls(row.cover),
-          priceType: row.priceType,
-          priceAmount: row.priceAmount,
-          availability: row.availability,
-          business: row.business,
-        })),
-        nextCursor: rows.length > PAGE_SIZE ? page.at(-1)!.cursor : null,
+        items: page.map(({ card }) => card),
+        nextCursor: rows.length > PAGE_SIZE ? page.at(-1)!.id : null,
       };
     });
+  }
+
+  /** Las indicadas, en ese orden. Omite la que haya dejado de ser pública. */
+  async cards(tx: Transaction, ids: string[]): Promise<PublicListingCard[]> {
+    const rows = await this.selectCards(tx, sql`l.id = any(${sql.param(ids)}::uuid[])`);
+    const byId = new Map(rows.map(({ id, card }) => [id, card]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  private async selectCards(tx: Transaction, where: SQL) {
+    const { rows } = await tx.execute<CardRow & Record<string, unknown>>(sql`
+      select l.id, l.slug, l.listing_type as "type", l.title, i.variants as "cover",
+        coalesce(p.price_type, s.pricing_model) as "priceType",
+        coalesce(p.price_amount, s.price_amount)::float8 as "priceAmount", p.availability,
+        json_build_object('name', b.name, 'slug', b.slug, 'verified', b.is_verified) as "business"
+      from pub.listings l
+      join pub.businesses b on b.id = l.business_id
+      left join pub.product_offers p on p.listing_id = l.id
+      left join pub.service_offers s on s.listing_id = l.id
+      left join pub.listing_images i on i.listing_id = l.id and i.position = 0
+      where ${where}`);
+    return rows.map(({ id, cover, ...card }) => ({
+      id,
+      card: { ...card, cover: cover && this.storage.publicUrls(cover) } as PublicListingCard,
+    }));
   }
 
   /** Una categoría aparece solo si tiene publicaciones en esa ciudad, propias o de sus hijas. */

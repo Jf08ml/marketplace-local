@@ -401,7 +401,8 @@ describe('fotos', () => {
       headers: { 'content-type': 'image/jpeg' },
     });
     await api(employee, 'POST', `${org}/media/${upload.json.id}/complete`);
-    expect(await app.get(JobRunner).runNext()).toBe(true);
+    // Antes puede haber publicaciones por indexar.
+    while (await app.get(JobRunner).runNext());
     const { status, json } = await images(await created(), [upload.json.id], employee);
     expect(status, JSON.stringify(json)).toBe(200);
     const large = await fetch(json.images[0]!.image!.large);

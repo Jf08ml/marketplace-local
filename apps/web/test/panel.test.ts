@@ -177,6 +177,9 @@ beforeAll(async () => {
         listing: { ...listing, status: 'PENDING_REVIEW' },
         business: { ...business, status: 'ACTIVE' },
       },
+      'v1/admin/synonyms': {
+        items: [{ id: LISTING, term: 'cuchilla', expansion: 'aspa', twoWay: true }],
+      },
       'v1/admin/organizations?q=asis': {
         items: [{ ...owned, id: ASSISTED, name: 'Organización asistida', ownerAccepted: false }],
       },
@@ -501,6 +504,7 @@ describe('administración de la plataforma', () => {
     `publicaciones/${LISTING}`,
     'organizaciones?buscar=asis',
     `organizaciones/${ASSISTED}`,
+    'sinonimos',
   ];
 
   it('no existe para quien no administra, ni se consulta la API', async () => {
@@ -530,6 +534,7 @@ describe('administración de la plataforma', () => {
       ['Aprobar y publicar', 'Desde $ 18.000'],
       ['Organización asistida', 'Sin aceptar', 'Crear organización'],
       ['Invitar al propietario', 'Cargar datos en su panel', 'Cambiar límite'],
+      ['En ambos sentidos', 'Quitar cuchilla y aspa', 'También al revés'],
     ];
     for (const [index, path] of PATHS.entries()) {
       const { response, body } = await get(`/admin/${path}`);
