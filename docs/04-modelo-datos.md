@@ -279,7 +279,7 @@ Implementadas en S2-02 (migraciones `0007` a `0010`), sin la columna `boundary`,
 | center | geography(Point,4326)? | Obligatorio solo en `RADIUS`; no se publica |
 | radius_m | integer? | 500–50.000; solo en `RADIUS` |
 
-`CHECK` según `area_type`. Índices: GiST `(center)` y `(city_id, neighborhood_id)`. Implementada en S2-04: la API guarda la cobertura completa y de un solo tipo a la vez (ciudad, barrios o radio). La vista pública de un radio solo entrega la ciudad: ni el centro ni la distancia. **La búsqueda de S4-01 tampoco debe revelarlos:** responder «cubre o no» a muchos puntos cercanos permitiría deducir el centro.
+`CHECK` según `area_type`. Índices: GiST `(center)` y `(city_id, neighborhood_id)`. Implementada en S2-04: la API guarda la cobertura completa y de un solo tipo a la vez (ciudad, barrios o radio). La vista pública de un radio solo entrega la ciudad: ni el centro ni la distancia. **La búsqueda de S4-01 tampoco debe revelarlos:** responder «cubre o no» a muchos puntos cercanos permitiría deducir el centro. Desde S4-01 un radio aparece igual para cualquier punto de la ciudad. La vista `pub.neighborhoods` incluye el centro del barrio, que ya era público en las ubicaciones aproximadas.
 
 ## 6. Archivos
 

@@ -90,6 +90,8 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | Método y ruta | Acceso | Uso |
 |---|---|---|
 | `GET /v1/public/search` | Público | Búsqueda con filtros y cursor (S3-04): texto, ciudad, categoría, tipo, precio, disponibilidad y barrio |
+| `POST /v1/public/search/nearby` | Público | La misma búsqueda, cerca de un punto o de un barrio (S4-01). Es `POST` para que la ubicación no quede en direcciones ni registros |
+| `POST /v1/public/search/sites` | Público | Puntos del mapa para las primeras 100 publicaciones; se pide solo al abrirlo |
 | `GET /v1/public/businesses/:slug` · `/listings/:slug` | Público | Páginas públicas |
 | `GET /v1/public/listings?business=` o `?city=&category=` | Público | Publicaciones de un negocio, o de una categoría en una ciudad, de a 24 |
 | `GET /v1/public/pages` | Público | Páginas con contenido, para el mapa del sitio |
@@ -399,13 +401,16 @@ Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-p
 
 **Recomendación: Mapbox**, condicionado a probar 20 direcciones y barrios reales de Neiva en el Sprint 1. El componente de mapa quedará aislado para poder reemplazarlo.
 
-**Estado (22-12-2026):** aprobado de forma provisional con 3 de 20 lugares probados, todos correctos ([informe S1-07](pruebas/s1-07-mapbox-neiva.md)). El mapa vive en `apps/web/src/components/map` con interfaz propia (`LocationPicker`); solo `components/map/mapbox/` importa Mapbox GL.
+**Estado (22-12-2026):** aprobado de forma provisional con 3 de 20 lugares probados, todos correctos ([informe S1-07](pruebas/s1-07-mapbox-neiva.md)). El mapa vive en `apps/web/src/components/map` con interfaz propia (`LocationPicker` y `PointsMap`); solo `components/map/mapbox/` importa Mapbox GL.
 
 - La distancia es hasta la sede pública más cercana. **No indica existencias en esa sede:** precio y disponibilidad son generales por negocio.
 - El negocio ubica su punto manualmente: el MVP **no necesita geocodificación**.
 - «Cómo llegar» abre un enlace externo a la aplicación de mapas. Solo aparece en sedes públicas: es el único caso en que la API pública entrega el punto.
-- Coordenadas en `geography(Point, 4326)` con índice GiST. Se usa `ST_DWithin` para el radio y `<->` para ordenar.
-- Si el usuario niega la ubicación, se usa el centro del barrio elegido. La ubicación exacta no se guarda en la analítica.
+- Coordenadas en `geography(Point, 4326)` con índice GiST. Como cada negocio cuenta por su sede más cercana, se mide a todas las sedes visibles de la ciudad con `ST_Distance`; con miles de sedes convendría filtrar antes con `ST_DWithin` y el índice.
+- Si el usuario niega la ubicación, se usa el centro del barrio elegido. La ubicación exacta no se guarda en la analítica: solo se registra que se buscó cerca.
+- **Ubicación del visitante (S4-01):** se redondea a tres decimales (unos 100 m) en su navegador y viaja en una cookie de 30 minutos que solo recibe `/buscar`. Nunca va en la dirección, que queda en historiales y enlaces compartidos.
+- **Un radio de cobertura no se compara con el punto.** Un servicio que atiende por radio aparece igual desde cualquier lugar de la ciudad, con «Pregunta si llega hasta tu zona». Con GPS, una cobertura por barrios recibe el mismo texto, porque no hay límites de barrios para saber en cuál está la persona.
+- **Barrio sin centro:** se muestran los negocios que están o atienden allí, sin distancias y con un aviso. Hoy ningún barrio tiene centro ([informe](pruebas/s2-02-barrios.md)).
 
 ## 10. Búsqueda
 
@@ -419,7 +424,7 @@ Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-p
 
 **Reindexación (S3-04):** guardar una publicación publicada crea `search.reindex-listing` en la misma transacción. La función SQL de la tarea prepara el texto; el worker no lee publicaciones ni el índice. Un índice atrasado solo afecta el texto: precio, disponibilidad y visibilidad se leen siempre de las vistas públicas.
 
-**Medición (S3-04):** con 10.000 publicaciones ficticias en un equipo local, p95 de 236 ms en la API con 5 búsquedas a la vez. Falta medir en staging. Los pesos son provisionales hasta reunir las consultas reales.
+**Medición (S3-04):** con 10.000 publicaciones ficticias en un equipo local, p95 de 236 ms en la API con 5 búsquedas a la vez. Falta medir en staging. **Con cercanía (S4-01):** 10.000 publicaciones y 1.000 sedes, p95 de 293 ms; puntos del mapa, 90 ms. Los pesos son provisionales hasta reunir las consultas reales.
 
 **Barrio:** cuentan los negocios que muestran estar allí o que declaran atender el barrio o la ciudad. Un radio de cobertura no cuenta, porque ayudaría a ubicar su centro.
 

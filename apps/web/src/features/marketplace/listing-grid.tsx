@@ -1,21 +1,35 @@
-import type { PublicListingCard, SearchResults } from '@marketplace/contracts';
+import type { NearbyResults, PublicListingCard, SearchResults } from '@marketplace/contracts';
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
 import { AvailabilityNotice } from '@/features/catalog/availability-notice';
 import { AVAILABILITY_LABELS, TYPE_LABELS } from '@/features/listings/labels';
 import { describePrice } from '@/features/listings/price';
+import { describeDistance } from './near';
 import { VerifiedBadge } from './verified-badge';
+
+type Nearness = NearbyResults['items'][number]['near'];
+
+function describeNear({ distanceM, approximate, coverage }: Nearness): string | null {
+  const parts = [
+    distanceM !== null &&
+      `Sede ${describeDistance(distanceM, approximate)}${approximate ? ' (aproximada)' : ''}`,
+    coverage === 'COVERED' && 'Atiende esta zona',
+    coverage === 'ASK' && 'Pregunta si llega hasta tu zona',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
 
 function ListingCard({
   listing,
   showBusiness,
   eager,
 }: {
-  listing: PublicListingCard;
+  listing: PublicListingCard & { near?: Nearness };
   showBusiness: boolean;
   eager: boolean;
 }) {
+  const near = listing.near && describeNear(listing.near);
   return (
     <Card className="relative flex h-full gap-4 p-4">
       {listing.cover ? (
@@ -63,6 +77,7 @@ function ListingCard({
             {listing.business.verified && <VerifiedBadge />}
           </p>
         )}
+        {near && <p className="text-sm text-muted">{near}</p>}
       </div>
     </Card>
   );
@@ -74,7 +89,7 @@ export function ListingGrid({
   path,
   showBusiness = true,
 }: {
-  list: SearchResults;
+  list: SearchResults | NearbyResults;
   path: string;
   showBusiness?: boolean;
 }) {

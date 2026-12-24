@@ -288,12 +288,12 @@ La búsqueda no tiene estados. El registro del evento ocurre después de respond
 ```mermaid
 flowchart TD
   A[Buscar cerca] --> B{¿Autoriza ubicación?}
-  B -- Sí --> C[Usar punto solo en esta consulta]
+  B -- Sí --> C[Usar punto redondeado, sin guardarlo en los registros]
   B -- No --> D[Elegir barrio] --> E[Usar centro del barrio]
   C --> F{Tipo}
   E --> F
   F -- Producto --> G[Sucursales públicas dentro del radio]
-  F -- Servicio --> H[Coberturas que incluyen el punto]
+  F -- Servicio --> H[Coberturas de la ciudad o del barrio; por radio, preguntar]
   G --> I[Ordenar por relevancia y distancia]
   H --> I
   I --> J[Lista; mapa solo si se abre]
@@ -302,7 +302,8 @@ flowchart TD
 - La distancia corresponde a la sede. La disponibilidad es general del negocio y se muestra con el aviso «Confirma precio y disponibilidad en la sede antes de ir».
 - Radio inicial: 5 km, ampliable. Si hay pocos resultados se sugiere ampliar, sin hacerlo en silencio.
 - Una ubicación `APPROXIMATE` usa el centro del barrio e indica «aproximada». Una `HIDDEN` no aparece en el mapa.
-- Una cobertura por barrio se compara con el barrio elegido; con GPS se usa el barrio que contiene el punto si hay límites, o el más cercano.
+- Una cobertura por barrio se compara con el barrio elegido. Con GPS, mientras no haya límites ni centros de barrios, se muestra con «Pregunta si llega hasta tu zona».
+- Una cobertura por radio nunca se compara con el punto: aparece siempre con ese mismo texto, para no revelar su centro.
 
 ## F9. Contacto por WhatsApp
 

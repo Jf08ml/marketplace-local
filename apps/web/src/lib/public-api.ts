@@ -10,10 +10,22 @@ const TIMEOUT_MS = 5_000;
  * `revalidate` son segundos de caché: solo para catálogos. Publicaciones y negocios se piden en
  * cada visita, porque al pausarlos o suspenderlos deben dejar de verse (CA-01).
  */
-export async function publicGet<T>(path: string, revalidate = 0): Promise<T | null> {
+export const publicGet = <T>(path: string, revalidate = 0) =>
+  read<T>(path, revalidate ? { next: { revalidate } } : { cache: 'no-store' });
+
+/** Lectura con datos que no deben ir en la dirección, como la ubicación de la persona. */
+export const publicPost = <T>(path: string, body: object) =>
+  read<T>(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  });
+
+async function read<T>(path: string, init: RequestInit): Promise<T | null> {
   const response = await fetch(`${process.env.API_INTERNAL_URL}/api/v1/public/${path}`, {
+    ...init,
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    ...(revalidate ? { next: { revalidate } } : { cache: 'no-store' }),
   });
   if (response.status === 404) return null;
   // Sin parámetros: lo que alguien busca no debe quedar en los registros.

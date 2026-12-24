@@ -1,10 +1,12 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type {
+  NearbyResults,
   PublicBusiness,
   PublicListing,
   PublicListingCard,
   SearchResults,
+  SearchSites,
 } from '@marketplace/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startNext } from './next-server';
@@ -151,7 +153,54 @@ let down = false;
 let removed: string[] = [];
 let cookies: (string | undefined)[] = [];
 let searches: Record<string, string>[] = [];
+/** Direcciones y cuerpos recibidos por la API. */
+let urls: string[] = [];
+let posts: { path: string; body: Record<string, unknown> }[] = [];
+let hasDistances = true;
 const SEARCH_CURSOR = `1.500000_${CURSOR}`;
+
+const near: NearbyResults['items'][number]['near'][] = [
+  { distanceM: 1200, approximate: false, coverage: null },
+  { distanceM: 2000, approximate: true, coverage: 'COVERED' },
+  { distanceM: null, approximate: false, coverage: 'ASK' },
+];
+const byPost = (path: string, body: Record<string, unknown>): unknown => {
+  posts.push({ path, body });
+  if (path === 'search/nearby') {
+    return {
+      items: near
+        .slice(0, body.q === 'aspa' ? 3 : 1)
+        .map((value, index) => ({ ...card, slug: `aspa-${index}`, near: value })),
+      nextCursor: body.q === 'aspa' && !body.cursor ? SEARCH_CURSOR : null,
+      hasDistances,
+    } satisfies NearbyResults;
+  }
+  if (path === 'search/sites') {
+    const site = {
+      business: { name: business.name, slug: business.slug },
+      listings: [{ title: product.title, slug: product.slug }],
+      total: 5,
+    };
+    return {
+      sites: [
+        {
+          ...site,
+          branch: 'Sede centro',
+          position: { latitude: 2.92, longitude: -75.28 },
+          approximate: false,
+        },
+        {
+          ...site,
+          branch: 'Sede sur',
+          position: { latitude: 2.9, longitude: -75.27 },
+          approximate: true,
+        },
+      ],
+      withoutSite: 2,
+    } satisfies SearchSites;
+  }
+  return null;
+};
 
 const byPath = (path: string, query: URLSearchParams): unknown => {
   if (path in catalogs) return catalogs[path];
@@ -175,8 +224,11 @@ const byPath = (path: string, query: URLSearchParams): unknown => {
 };
 
 beforeAll(async () => {
-  api = createServer((request, response) => {
+  api = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://api.test');
+    urls.push(request.url!);
+    let sent = '';
+    for await (const chunk of request) sent += chunk;
     cookies.push(request.headers.cookie);
     if (url.pathname === '/api/auth/me') {
       const status = down ? 503 : request.headers.cookie?.includes('session=valida') ? 200 : 401;
@@ -184,7 +236,9 @@ beforeAll(async () => {
       response.end('{}');
       return;
     }
-    const body = byPath(url.pathname.replace('/api/v1/public/', ''), url.searchParams);
+    const path = url.pathname.replace('/api/v1/public/', '');
+    const body =
+      request.method === 'POST' ? byPost(path, JSON.parse(sent)) : byPath(path, url.searchParams);
     response.writeHead(down ? 503 : body ? 200 : 404, { 'content-type': 'application/json' });
     response.end(JSON.stringify(down ? {} : body));
   });
@@ -203,6 +257,9 @@ beforeEach(() => {
   removed = [];
   cookies = [];
   searches = [];
+  urls = [];
+  posts = [];
+  hasDistances = true;
 });
 afterAll(async () => {
   await Promise.all([server?.stop(), closed?.stop()]);
@@ -484,6 +541,98 @@ describe('buscar', () => {
   it('avisa si la búsqueda no responde', async () => {
     down = true;
     expect((await get('/buscar?q=aspa')).status).toBe(500);
+  });
+});
+
+describe('buscar cerca', () => {
+  const here = { headers: { cookie: 'session=secreta; ubicacion=2.927_-75.289' } };
+
+  it('usa la ubicación de la cookie, y no la pone en ninguna dirección', async () => {
+    const { status, body } = await get('/buscar?q=aspa&cerca=aqui&maximo=20000', here);
+    expect(status).toBe(200);
+    expect(posts).toEqual([
+      {
+        path: 'search/nearby',
+        body: {
+          q: 'aspa',
+          city: 'neiva',
+          maxPrice: '20000',
+          near: { latitude: 2.927, longitude: -75.289 },
+          radiusKm: 5,
+          order: 'RELEVANCE',
+        },
+      },
+    ]);
+    expect(cookies.every((cookie) => cookie === undefined)).toBe(true);
+    expect(urls.join()).not.toMatch(/2\.92|75\.28/);
+    // Ni en los enlaces ni en lo que se registra: en la lista no hace falta en el navegador.
+    expect(body).not.toMatch(/2\.927|75\.289/);
+    const text = textOf(body);
+    expect(text).toContain('Sede a 1,2 km');
+    expect(text).toContain('Sede a unos 2 km (aproximada) · Atiende esta zona');
+    expect(text).toContain('Pregunta si llega hasta tu zona');
+    expect(text.split(NOTICE)).toHaveLength(2);
+    expect(body).toContain('Quitar filtro: Cerca de tu ubicación');
+    expect(body).toContain('nearby');
+  });
+
+  it('elegir un barrio no necesita permiso ni JavaScript (RF-BUS-07)', async () => {
+    const path = '/buscar?q=aspa&cerca=altico&radio=10&orden=distancia';
+    const { body } = await get(path);
+    expect(posts[0]!.body).toMatchObject({
+      near: { neighborhood: 'altico' },
+      radiusKm: 10,
+      order: 'DISTANCE',
+    });
+    const links = body.replaceAll('&amp;', '&');
+    expect(links).toContain(`href="${path}&desde=${SEARCH_CURSOR}"`);
+    expect(links).toContain(`href="${path}&vista=mapa"`);
+    // Quitar la cercanía quita también el radio y el orden.
+    expect(links).toContain('href="/buscar?q=aspa"');
+  });
+
+  it('avisa si el barrio no tiene centro, y no inventa distancias', async () => {
+    hasDistances = false;
+    const text = textOf((await get('/buscar?q=poco&cerca=altico')).body);
+    expect(text).toContain('Todavía no tenemos el punto central de ese barrio');
+    expect(text).not.toContain('Buscar hasta');
+  });
+
+  it('con pocos resultados propone ampliar el radio, sin hacerlo sola', async () => {
+    const { body } = await get('/buscar?q=poco&cerca=altico');
+    expect(posts).toHaveLength(1);
+    expect(textOf(body)).toContain('Buscar hasta 10 km');
+    expect(textOf((await get('/buscar?q=poco&cerca=altico&radio=20')).body)).not.toContain(
+      'Buscar hasta',
+    );
+  });
+
+  it.each(['', 'ubicacion=falsa', 'ubicacion=48.850_2.350'])(
+    'sin una ubicación válida («%s») avisa y busca en toda la ciudad',
+    async (cookie) => {
+      const { body } = await get('/buscar?q=aspa&cerca=aqui', { headers: { cookie } });
+      expect(textOf(body)).toContain('Ya no tenemos tu ubicación');
+      expect(posts).toEqual([]);
+      expect(searches).toHaveLength(1);
+    },
+  );
+
+  it('el mapa solo se pide al abrirlo, con la misma información en una lista (RF-BUS-06)', async () => {
+    await get('/buscar?q=aspa');
+    expect(posts).toEqual([]);
+    const { body } = await get('/buscar?q=aspa&categoria=pintura&vista=mapa');
+    expect(posts).toEqual([
+      { path: 'search/sites', body: { q: 'aspa', city: 'neiva', category: 'pintura' } },
+    ]);
+    const text = textOf(body);
+    expect(text).toContain('Sede centro');
+    expect(text).toContain('Zona aproximada: centro del barrio');
+    expect(text).toContain('El negocio publica:');
+    expect(text).toContain('y 4 más de tu búsqueda');
+    expect(text).toContain('2 publicaciones no están en el mapa');
+    // Ningún punto dice que allí haya existencias (CA-09).
+    expect(text.split(NOTICE)).toHaveLength(2);
+    expect(text.split('Ver la lista')[1]).not.toContain('Disponible');
   });
 });
 

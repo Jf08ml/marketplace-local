@@ -36,7 +36,10 @@ export const publicEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('SEARCH'),
     /** Sin `cursor`: «Ver más» no es otra búsqueda. */
-    search: searchListingsSchema.omit({ cursor: true }),
+    search: searchListingsSchema.omit({ cursor: true }).extend({
+      /** Buscó cerca de un punto. Nunca se dice cuál. */
+      nearby: z.literal('true').optional(),
+    }),
     /** Cuántos mostró la primera página. */
     results: z.int().min(0).max(100),
   }),

@@ -1,19 +1,15 @@
 'use client';
 
-// Único archivo que conoce Mapbox GL. Para cambiar de proveedor se reemplaza esta carpeta y la
-// carga en `../location-picker.tsx`; quien usa `LocationPicker` no cambia.
+// Solo esta carpeta conoce Mapbox GL. Para cambiar de proveedor se reemplaza, junto con la carga en
+// `../location-picker.tsx` y `../points-map.tsx`; quien usa los mapas no cambia.
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import type { Coordinates, LocationPickerProps, MapView } from '../types';
+import { describeError, STYLE, toLngLat } from './shared';
 
-// Estilo clásico de calles: etiquetas de calles y barrios, y más liviano que el estándar 3D en
-// celulares modestos.
-const STYLE = 'mapbox://styles/mapbox/streets-v12';
-
-const toLngLat = ({ latitude, longitude }: Coordinates): [number, number] => [longitude, latitude];
 const fromLngLat = ({ lat, lng }: mapboxgl.LngLat): Coordinates => ({
   latitude: lat,
   longitude: lng,
@@ -57,16 +53,7 @@ export default function MapboxLocationPicker({
     });
     instance.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
     instance.on('click', (event) => onChangeRef.current(fromLngLat(event.lngLat)));
-    instance.on('error', (event) => {
-      const status = (event.error as { status?: number } | undefined)?.status;
-      const rejected = status === 401 || status === 403;
-      if (rejected) console.error('Mapbox rechazó el token: revisa que permita esta dirección.');
-      setError(
-        rejected
-          ? 'El mapa no está disponible por ahora. Inténtalo de nuevo más tarde.'
-          : 'No se pudo cargar parte del mapa. Revisa la conexión.',
-      );
-    });
+    instance.on('error', (event) => setError(describeError(event)));
     map.current = instance;
     return () => {
       marker.current = null;

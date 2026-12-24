@@ -93,9 +93,9 @@ export class PublicListingsService {
   }
 
   /** Las indicadas, en ese orden. Omite la que haya dejado de ser pública. */
-  async cards(tx: Transaction, ids: string[]): Promise<PublicListingCard[]> {
+  async cards(tx: Transaction, ids: string[]): Promise<{ id: string; card: PublicListingCard }[]> {
     const rows = await this.selectCards(tx, sql`l.id = any(${sql.param(ids)}::uuid[])`);
-    const byId = new Map(rows.map(({ id, card }) => [id, card]));
+    const byId = new Map(rows.map((row) => [row.id, row]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   }
 

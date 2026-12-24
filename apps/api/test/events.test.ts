@@ -273,6 +273,19 @@ describe('búsquedas', () => {
     platform = await sessionOf(user, true);
   });
 
+  it('registra que buscó cerca, y rechaza cualquier dato de dónde', async () => {
+    const q = `Cerca ${word()}`;
+    const point = { latitude: '2.927', longitude: '-75.289' };
+    for (const extra of [point, { near: '2.927,-75.289' }, { nearby: '2.927' }]) {
+      expect(await search(q, 1, extra as Record<string, string>)).toBe(400);
+    }
+    expect(await found(q)).toEqual([]);
+    expect(await search(q, 0, { nearby: 'true' })).toBe(204);
+    expect((await found(q))[0].filters).toEqual({ nearby: 'true' });
+    // Cerca de un punto, no hallar nada no dice que falte oferta en la ciudad.
+    expect(await listed(q.toLowerCase())).toBeUndefined();
+  });
+
   it('guarda el texto, los filtros y cuántos resultados hubo', async () => {
     const q = `Aspa ${word()}`;
     expect(await search(q, 3, { type: 'PRODUCT', maxPrice: '20000', neighborhood: 'altico' })).toBe(

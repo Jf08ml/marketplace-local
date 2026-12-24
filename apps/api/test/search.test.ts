@@ -1,5 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { searchResultsSchema, type SearchResults, type Synonym } from '@marketplace/contracts';
+import {
+  nearbyResultsSchema,
+  searchResultsSchema,
+  searchSitesResultSchema,
+  type NearbyResults,
+  type SearchResults,
+  type SearchSites,
+  type Synonym,
+} from '@marketplace/contracts';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -357,6 +365,249 @@ describe('ubicación y sedes', () => {
       expect(json.items.map((item) => item.slug)).toEqual([slug]);
       expect(JSON.stringify(json)).not.toContain('Sede');
     }
+  });
+});
+
+describe('cercanía', () => {
+  /** Grados aproximados hacia el norte: 0,009 es 1 km. */
+  const ORIGIN = { latitude: 2.92, longitude: -75.28 };
+  const north = (km: number) => ({ ...ORIGIN, latitude: ORIGIN.latitude + km * 0.009 });
+  const post = async <T>(path: string, body: object) => {
+    const response = await fetch(`${base}/api/v1/public/search/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ city: 'neiva', ...body }),
+    });
+    return { status: response.status, json: (await response.json()) as T };
+  };
+  const nearby = async (q: string, options: object = {}) => {
+    const { status, json } = await post<NearbyResults>('nearby', { q, near: ORIGIN, ...options });
+    expect(status, JSON.stringify(json)).toBe(200);
+    expect(nearbyResultsSchema.safeParse(json).error).toBeUndefined();
+    return json;
+  };
+  const slugs = ({ items }: NearbyResults) => items.map(({ slug }) => slug);
+
+  /** Negocio con sus sedes; `null` en la visibilidad es no atender en un local. */
+  async function place(
+    slug: string,
+    title: string,
+    sites: { km: number; visibility: string; site?: string }[],
+    item: Partial<Item> = {},
+  ) {
+    const business = await createBusiness();
+    for (const [index, { km, visibility, site = 'canaima' }] of sites.entries()) {
+      const { id: branch } = await one(
+        'insert into branches (organization_id, business_id, name) values ($1, $2, $3) returning id',
+        [org, business, `Sede ${index}`],
+      );
+      const { latitude, longitude } = north(km);
+      await owner.query(
+        `insert into business_locations (organization_id, business_id, branch_id, city_id,
+           neighborhood_id, address, position, visibility)
+         values ($1, $2, $3, ${neiva},
+           (select id from neighborhoods where slug = $4 and city_id = ${neiva}),
+           'Dirección reservada 123', st_setsrid(st_makepoint($5, $6), 4326)::geography, $7)`,
+        [org, business, branch, site, longitude, latitude, visibility],
+      );
+    }
+    await add({ slug, title, category: 'pintura', business, ...item });
+    return business;
+  }
+  async function covers(
+    business: string,
+    area: string,
+    extra: { site?: string; km?: number } = {},
+  ) {
+    const { latitude, longitude } = north(extra.km ?? 0);
+    await owner.query(
+      `insert into service_coverage_areas (organization_id, business_id, area_type, city_id,
+         neighborhood_id, center, radius_m)
+       values ($1, $2, $3, ${neiva},
+         (select id from neighborhoods where slug = $4 and city_id = ${neiva}),
+         case when $3 = 'RADIUS' then st_setsrid(st_makepoint($5, $6), 4326)::geography end,
+         case when $3 = 'RADIUS' then 1000 end)`,
+      [org, business, area, area === 'NEIGHBORHOOD' ? extra.site : null, longitude, latitude],
+    );
+  }
+  const service = { category: 'plomeria', service: 'destape-de-canerias' };
+  const setCenter = (center: { latitude: number; longitude: number } | null) =>
+    owner.query(
+      `update neighborhoods set center = case when $1::float8 is not null
+         then st_setsrid(st_makepoint($1, $2), 4326)::geography end
+       where slug = 'altico' and city_id = ${neiva}`,
+      [center?.longitude ?? null, center?.latitude ?? null],
+    );
+
+  beforeAll(async () => {
+    await place('gato-1', 'Gato hidráulico', [{ km: 1, visibility: 'PUBLIC' }]);
+    // Cuenta la sede más cercana.
+    await place('gato-3', 'Gato hidráulico', [
+      { km: 9, visibility: 'PUBLIC' },
+      { km: 3, visibility: 'PUBLIC' },
+    ]);
+    await place('gato-8', 'Gato hidráulico', [{ km: 8, visibility: 'PUBLIC' }]);
+    await place('gato-oculto', 'Gato hidráulico', [{ km: 0.2, visibility: 'HIDDEN' }]);
+    await place('gato-aproximado', 'Gato hidráulico', [
+      { km: 0.3, visibility: 'APPROXIMATE', site: 'altico' },
+    ]);
+    await work();
+  });
+  afterAll(() => setCenter(null));
+
+  it('solo dentro del radio, con la distancia a la sede visible más cercana (RF-BUS-04)', async () => {
+    const near = await nearby('gato hidraulico', { order: 'DISTANCE' });
+    expect(slugs(near)).toEqual(['gato-1', 'gato-3']);
+    expect(near.items.map((item) => item.near)).toEqual([
+      { distanceM: 1000, approximate: false, coverage: null },
+      { distanceM: 3000, approximate: false, coverage: null },
+    ]);
+    expect(near.hasDistances).toBe(true);
+    const wide = { order: 'DISTANCE', radiusKm: 10 };
+    expect(slugs(await nearby('gato hidraulico', wide))).toEqual(['gato-1', 'gato-3', 'gato-8']);
+    // Los demás filtros siguen valiendo.
+    expect(slugs(await nearby('gato', { type: 'SERVICE' }))).toEqual([]);
+  });
+
+  it('una sede oculta no aparece desde ningún punto, ni en el mapa (CA-08)', async () => {
+    for (const km of [0, 0.2, 0.4]) {
+      const near = await nearby('gato hidraulico', { near: north(km), radiusKm: 20 });
+      expect(slugs(near)).not.toContain('gato-oculto');
+      expect(slugs(near)).not.toContain('gato-aproximado');
+      expect(JSON.stringify(near)).not.toMatch(/reservada|Sede|latitude/);
+    }
+    const { json } = await post<SearchSites>('sites', { q: 'gato hidraulico' });
+    expect(searchSitesResultSchema.safeParse(json).error).toBeUndefined();
+    expect(json.sites).toHaveLength(4);
+    // La oculta y la aproximada, que no tiene centro de barrio.
+    expect(json.withoutSite).toBe(2);
+    const names = JSON.stringify(json);
+    expect(names).not.toContain('gato-oculto');
+    expect(names).not.toContain('reservada');
+  });
+
+  it('una aproximada se mide y se dibuja en el centro del barrio, nunca en su punto', async () => {
+    await setCenter(north(2));
+    const near = await nearby('gato hidraulico');
+    expect(near.items.find(({ slug }) => slug === 'gato-aproximado')!.near).toEqual({
+      distanceM: 2000,
+      approximate: true,
+      coverage: null,
+    });
+    const { json } = await post<SearchSites>('sites', { q: 'gato', near: ORIGIN, radiusKm: 5 });
+    const site = json.sites.find(({ approximate }) => approximate)!;
+    expect(site.position.latitude).toBeCloseTo(north(2).latitude, 5);
+    // Solo las sedes del radio: la de 9 km queda fuera.
+    expect(json.sites).toHaveLength(3);
+  });
+
+  it('desde un barrio usa su centro; si no lo tiene, muestra los de allí sin distancia (RF-BUS-07)', async () => {
+    const near = { neighborhood: 'altico' };
+    await setCenter(north(2));
+    const measured = await nearby('gato hidraulico', { near, order: 'DISTANCE' });
+    expect(slugs(measured)).toEqual(expect.arrayContaining(['gato-1', 'gato-3']));
+    expect(measured.items[0]).toMatchObject({ slug: 'gato-aproximado', near: { distanceM: 100 } });
+    await setCenter(null);
+    const unknown = await nearby('gato hidraulico', { near, order: 'DISTANCE' });
+    expect(unknown).toMatchObject({ hasDistances: false });
+    expect(unknown.items.map(({ slug, near: value }) => [slug, value.distanceM])).toEqual([
+      ['gato-aproximado', null],
+    ]);
+    expect((await nearby('gato', { near: { neighborhood: 'no-existe' } })).items).toEqual([]);
+  });
+
+  it('un servicio aparece si cubre el punto o el barrio (RF-BUS-05)', async () => {
+    const [city, barrioOnly, other] = [
+      await place('bomba-ciudad', 'Reparación de motobombas', [], service),
+      await place('bomba-altico', 'Reparación de motobombas', [], service),
+      await place('bomba-canaima', 'Reparación de motobombas', [], service),
+    ];
+    await covers(city, 'CITY');
+    await covers(barrioOnly, 'NEIGHBORHOOD', { site: 'altico' });
+    await covers(other, 'NEIGHBORHOOD', { site: 'canaima' });
+    await work();
+    const seen = async (near: object) =>
+      Object.fromEntries(
+        (await nearby('motobombas', { near })).items.map((item) => [item.slug, item.near.coverage]),
+      );
+    expect(await seen({ neighborhood: 'altico' })).toEqual({
+      'bomba-ciudad': 'COVERED',
+      'bomba-altico': 'COVERED',
+    });
+    // Con el punto no se sabe el barrio: hay que preguntar.
+    expect(await seen(ORIGIN)).toEqual({
+      'bomba-ciudad': 'COVERED',
+      'bomba-altico': 'ASK',
+      'bomba-canaima': 'ASK',
+    });
+  });
+
+  it('un radio de cobertura responde lo mismo desde cualquier punto', async () => {
+    const business = await place('bobinado-radio', 'Bobinado de motores', [], service);
+    await covers(business, 'RADIUS', { km: 1 });
+    await work();
+    const points = Array.from({ length: 12 }, (_, index) => north(index - 4));
+    const answers = await Promise.all(
+      [...points, { neighborhood: 'altico' }, { neighborhood: 'canaima' }].flatMap((near) =>
+        ['RELEVANCE', 'DISTANCE'].map(async (order) => {
+          const { items, nextCursor } = await nearby('bobinado', { near, order });
+          return JSON.stringify({ items, nextCursor });
+        }),
+      ),
+    );
+    expect(new Set(answers).size).toBe(1);
+    expect(JSON.parse(answers[0]!).items[0].near).toEqual({
+      distanceM: null,
+      approximate: false,
+      coverage: 'ASK',
+    });
+    const { json } = await post<SearchSites>('sites', { q: 'bobinado', near: north(1) });
+    expect(json).toEqual({ sites: [], withoutSite: 1 });
+  });
+
+  it('por relevancia, lo que se buscó pesa más que estar al lado', async () => {
+    await place('prensa-lejos', 'Prensa de banco', [{ km: 4, visibility: 'PUBLIC' }]);
+    await place('prensa-cerca', 'Prensa de banco', [{ km: 1, visibility: 'PUBLIC' }]);
+    await place('otra-prensa', 'Prensa hidráulica de taller', [{ km: 0, visibility: 'PUBLIC' }]);
+    await work();
+    expect(slugs(await nearby('prensa de banco'))[0]).toBe('prensa-cerca');
+    const query = 'prensa banco pequeña';
+    expect(slugs(await nearby(query))).toEqual(['prensa-cerca', 'prensa-lejos']);
+  });
+
+  it('pagina por distancia sin repetir ni omitir', async () => {
+    const saved = Array.from({ length: 30 }, (_, index) => `remache-${index}`);
+    for (const [index, slug] of saved.entries()) {
+      await place(slug, 'Remache pop', [{ km: (index % 10) / 4, visibility: 'PUBLIC' }]);
+    }
+    await work();
+    for (const order of ['RELEVANCE', 'DISTANCE']) {
+      const first = await nearby('remache', { order });
+      const second = await nearby('remache', { order, cursor: first.nextCursor });
+      expect(second.nextCursor).toBeNull();
+      const all = [...first.items, ...second.items];
+      expect(all.map(({ slug }) => slug).sort()).toEqual([...saved].sort());
+      const distances = all.map(({ near }) => near.distanceM!);
+      expect(distances).toEqual([...distances].sort((a, b) => a - b));
+    }
+    // El mapa reúne las primeras 100, no solo la página.
+    const { json } = await post<SearchSites>('sites', { q: 'remache', near: ORIGIN });
+    expect(json.sites).toHaveLength(30);
+  });
+
+  it('rechaza puntos, radios y órdenes inventados', async () => {
+    for (const body of [
+      { near: { latitude: 48, longitude: 2 } },
+      { near: { latitude: 2.9 } },
+      { near: { ...ORIGIN, neighborhood: 'altico' } },
+      { near: ORIGIN, radiusKm: 500 },
+      { near: ORIGIN, order: 'PRICE' },
+      {},
+    ]) {
+      expect((await post('nearby', { q: 'gato', ...body })).status).toBe(400);
+    }
+    // Por dirección no se acepta: quedaría en registros e historial.
+    expect((await search('gato', { near: '2.92,-75.28' })).status).toBe(400);
   });
 });
 

@@ -155,7 +155,7 @@ describe('acceso a los catálogos', () => {
         columns:
           'id,business_id,category_id,listing_type,slug,title,description,brand,model_reference,last_confirmed_at',
       },
-      { table_name: 'neighborhoods', columns: 'id,city_id,name,slug,zone' },
+      { table_name: 'neighborhoods', columns: 'id,city_id,name,slug,zone,center' },
       {
         table_name: 'product_offers',
         columns: 'listing_id,price_type,price_amount,unit,availability',

@@ -3,14 +3,17 @@ import { cache } from 'react';
 import type {
   Category,
   City,
+  NearbyResults,
   Neighborhood,
   PublicBusiness,
   PublicListing,
   PublicListingList,
   PublicPages,
   SearchResults,
+  SearchSites,
 } from '@marketplace/contracts';
-import { publicGet } from '@/lib/public-api';
+import { publicGet, publicPost } from '@/lib/public-api';
+import type { NearSearch } from './near';
 import { distinctNames } from './search-filters';
 
 const CATALOG_SECONDS = 300;
@@ -37,6 +40,28 @@ export async function loadListings(filters: Record<string, string>): Promise<Pub
 export async function searchListings(filters: Record<string, string>): Promise<SearchResults> {
   const results = await publicGet<SearchResults>(`search?${new URLSearchParams(filters)}`);
   return results ?? { items: [], nextCursor: null };
+}
+
+/** Los precios viajan como texto en la dirección; la API los convierte también en el cuerpo. */
+const withNear = (filters: Record<string, string>, search: NearSearch | null) => ({
+  ...filters,
+  ...(search && { near: search.near, radiusKm: search.radiusKm, order: search.order }),
+});
+export async function searchNearby(
+  filters: Record<string, string>,
+  search: NearSearch,
+): Promise<NearbyResults> {
+  const results = await publicPost<NearbyResults>('search/nearby', withNear(filters, search));
+  return results ?? { items: [], nextCursor: null, hasDistances: false };
+}
+export async function searchSites(
+  input: Record<string, string>,
+  search: NearSearch | null,
+): Promise<SearchSites> {
+  // El mapa no tiene páginas.
+  const filters = Object.fromEntries(Object.entries(input).filter(([name]) => name !== 'cursor'));
+  const results = await publicPost<SearchSites>('search/sites', withNear(filters, search));
+  return results ?? { sites: [], withoutSite: 0 };
 }
 
 /** Ciudades donde opera el marketplace. */

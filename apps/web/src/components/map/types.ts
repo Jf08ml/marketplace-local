@@ -26,3 +26,23 @@ export interface LocationPickerProps {
   label: string;
   className?: string;
 }
+
+export interface MapPoint {
+  id: string;
+  position: Coordinates;
+  /** Nombre accesible del punto. */
+  label: string;
+  /** El centro de un barrio, no el lugar. Se dibuja distinto. */
+  approximate: boolean;
+}
+
+export interface PointsMapProps {
+  /** Vista si no hay puntos. Con ellos, el mapa los encuadra. */
+  view: MapView;
+  points: MapPoint[];
+  /** Desde dónde se busca. */
+  origin?: Coordinates;
+  selected: string | null;
+  onSelect: (id: string) => void;
+  label: string;
+}
