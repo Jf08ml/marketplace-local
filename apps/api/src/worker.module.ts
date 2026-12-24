@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { ENV, loadWorkerEnv, type WorkerEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
+import { AnalyticsCleanupModule } from './modules/analytics/analytics-cleanup.module.js';
 import { JobsModule } from './modules/jobs/index.js';
 import { StorageModule } from './modules/media/index.js';
 import { SearchIndexModule } from './modules/search/search-index.module.js';
@@ -22,6 +23,7 @@ class WorkerConfigModule {}
     JobsModule,
     StorageModule,
     SearchIndexModule,
+    AnalyticsCleanupModule,
   ],
 })
 export class WorkerModule {}

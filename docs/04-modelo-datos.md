@@ -101,8 +101,6 @@ erDiagram
 
 ```mermaid
 erDiagram
-  search_events ||--o{ search_results : muestra
-  listings ||--o{ search_results : aparece
   listings ||--o{ listing_views : recibe
   businesses ||--o{ business_profile_views : recibe
   businesses ||--o{ contact_events : recibe
@@ -508,15 +506,14 @@ Estas tablas no guardan usuario, IP ni coordenadas, excepto `listing_favorites`,
 
 | Tabla | Campos | Índices |
 |---|---|---|
-| `search_events` | visitor_hash text, query_text text? (depurado), normalized_query text?, filters jsonb, city_id FK?, neighborhood_id FK?, results_count integer, duration_ms integer | `(created_at)`; `(normalized_query, created_at) WHERE results_count = 0` |
-| `search_results` | search_event_id FK CASCADE, listing_id FK, position smallint, clicked_at? | PK `(search_event_id, listing_id)`; máximo 20 filas |
-| `listing_views` [T] | listing_id FK, business_id FK, visitor_hash, source (`SEARCH`, `CATEGORY`, `BUSINESS`, `EXTERNAL`) | `UNIQUE (listing_id, visitor_hash)` |
+| `search_events` | visitor_hash text, query_text text? (depurado), normalized_query text?, filters jsonb, city_id FK, neighborhood_id FK?, results_count smallint (primera página) | `(created_at)`; `(normalized_query, created_at) WHERE results_count = 0` |
+| `listing_views` [T] | listing_id FK, business_id FK, visitor_hash, source (`SEARCH`, `CATEGORY`, `BUSINESS`, `LISTING`, `OTHER`, `EXTERNAL`) | `UNIQUE (listing_id, visitor_hash)` |
 | `business_profile_views` [T] | business_id FK, visitor_hash, source | `UNIQUE (business_id, visitor_hash)` |
-| `contact_events` [T] | business_id FK, branch_id FK?, listing_id FK?, search_event_id FK? (con S4-05), channel (`WHATSAPP`, `PHONE`), visitor_hash | `(business_id, created_at)` |
+| `contact_events` [T] | business_id FK, branch_id FK?, listing_id FK?, channel (`WHATSAPP`, `PHONE`), visitor_hash | `(business_id, created_at)` |
 | `listing_favorites` (P2) | user_id FK, listing_id FK | PK compuesta |
 | `business_daily_metrics` [T] | business_id FK, date, profile_views, listing_views, contacts, requests, quotes: integer | PK `(business_id, date)` |
 
-El hash cambia cada día, así que los índices únicos equivalen a una vista diaria por visitante. Los contactos se guardan todos y se descartan repeticiones al calcular métricas. Al borrar una búsqueda vencida, la referencia en `contact_events` pasa a nulo.
+El hash cambia cada día, así que los índices únicos equivalen a una vista diaria por visitante. Los contactos se guardan todos y se descartan repeticiones al calcular métricas. No se guarda qué publicaciones mostró cada búsqueda ni se enlazan con los contactos (S4-05): ningún indicador aprobado lo usa. El origen de la vista ya dice cuáles vienen de la búsqueda.
 
 ## 11. Moderación y confianza
 
@@ -633,7 +630,7 @@ El mecanismo está en la [arquitectura](03-arquitectura-tecnica.md#74-solicitude
 | `business_categories`, `service_profiles`, `service_profile_types` | Vista filtrada | Org. | Tarea, solo lectura | Lee; edita solo si no fue aceptada |
 | Catálogos: `categories`, `service_types`, `products`, `product_attributes`, territorio | Vista de los activos | Solo lectura | Solo lectura | Administra |
 | `search_synonyms` | Vista de los activos | ❌ | Solo lectura | Administra |
-| `search_term_reviews` | ❌ | ❌ | ❌ | Administra |
+| `search_term_reviews` | ❌ | ❌ | ❌ | Administra ƒ |
 | `roles`, `permissions`, `role_permissions` | ❌ | Solo lectura | ❌ | Solo lectura |
 | `platform_admins` | ❌ | ❌ | ❌ | Solo mediante `is_platform_admin()` |
 
@@ -672,7 +669,7 @@ Al público, las reseñas llegan por una vista con las publicadas y sin identida
 | `jobs`, `job_failures` | ❌ | Encola ƒ | Toma, termina y falla ƒ; sin lectura | Lee |
 | `notification_deliveries` | ❌ | ❌ | ƒ para el aviso de la tarea | Lee |
 | `idempotency_records` | ❌ | Las propias | Limpieza ƒ | ❌ |
-| Eventos de búsqueda, vista y contacto | Registra ƒ | ❌ | Resumen y limpieza ƒ | Lee |
+| Eventos de búsqueda, vista y contacto | Registra ƒ | ❌ | Resumen y limpieza ƒ | Solo el resumen de búsquedas sin resultados ƒ |
 | `business_daily_metrics` | ❌ | Lee org. | Escribe ƒ | Lee |
 | `listing_favorites` (P2) | ❌ | Los propios | ❌ | ❌ |
 | `reports` | ❌ | Crea y lee los propios ƒ | ❌ | Lee; estados ƒ |

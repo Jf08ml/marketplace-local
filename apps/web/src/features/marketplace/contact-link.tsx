@@ -1,8 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { PublicEvent } from '@marketplace/contracts';
-import { recordContact } from './contact';
+import type { EventOf } from '@marketplace/contracts';
+import { recordEvent } from './record-event';
 
 /** Enlace normal: funciona sin JavaScript y sin la API. Solo añade el registro del clic. */
 export function ContactLink({
@@ -12,7 +12,7 @@ export function ContactLink({
   children,
 }: {
   href: string;
-  contact: Omit<PublicEvent, 'type'>;
+  contact: Omit<EventOf<'CONTACT'>, 'type'>;
   className?: string;
   children: ReactNode;
 }) {
@@ -21,7 +21,7 @@ export function ContactLink({
     <a
       href={href}
       className={className}
-      onClick={() => recordContact(contact)}
+      onClick={() => recordEvent({ type: 'CONTACT', ...contact })}
       {...(external && { target: '_blank', rel: 'noopener noreferrer' })}
     >
       {children}

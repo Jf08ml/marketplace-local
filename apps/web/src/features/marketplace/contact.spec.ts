@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { directionsLink, recordContact, whatsappLink } from './contact';
+import { directionsLink, whatsappLink } from './contact';
+import { recordEvent } from './record-event';
 
-const contact = { channel: 'WHATSAPP', business: 'negocio', listing: 'aspa' } as const;
+const contact = {
+  type: 'CONTACT',
+  channel: 'WHATSAPP',
+  business: 'negocio',
+  listing: 'aspa',
+} as const;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,24 +27,24 @@ describe('contacto', () => {
   it('registra el clic sin datos del visitante', async () => {
     const sendBeacon = vi.fn<(url: string, body: Blob) => boolean>(() => true);
     vi.stubGlobal('navigator', { sendBeacon });
-    recordContact(contact);
+    recordEvent(contact);
     const [url, body] = sendBeacon.mock.calls[0]!;
     expect(url).toBe('/api/v1/public/events');
     expect(body.type).toBe('application/json');
-    expect(JSON.parse(await body.text())).toEqual({ type: 'CONTACT', ...contact });
+    expect(JSON.parse(await body.text())).toEqual(contact);
   });
 
   it('si el navegador rechaza el envío usa otro, y un fallo no se propaga', async () => {
     const request = vi.fn(() => Promise.reject(new Error('sin red')));
     vi.stubGlobal('navigator', { sendBeacon: () => false });
     vi.stubGlobal('fetch', request);
-    expect(() => recordContact(contact)).not.toThrow();
+    expect(() => recordEvent(contact)).not.toThrow();
     expect(request).toHaveBeenCalledOnce();
     vi.stubGlobal('navigator', {
       sendBeacon: () => {
         throw new Error('bloqueado');
       },
     });
-    expect(() => recordContact(contact)).not.toThrow();
+    expect(() => recordEvent(contact)).not.toThrow();
   });
 });

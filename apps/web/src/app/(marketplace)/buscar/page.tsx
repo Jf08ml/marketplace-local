@@ -13,6 +13,7 @@ import {
   loadNeighborhoods,
   searchListings,
 } from '@/features/marketplace/load-public';
+import { RecordSearch } from '@/features/marketplace/record-visit';
 import { SearchBox } from '@/features/marketplace/search-box';
 import {
   AVAILABILITY_OPTIONS,
@@ -126,6 +127,8 @@ export default async function SearchPage({ searchParams }: Props) {
             )}
           </Card>
         ))}
+
+      {list && !isNextPage && <RecordSearch search={input} results={list.items.length} />}
 
       {suggestions.length > 0 && (
         <nav aria-labelledby="sugerencias" className="grid gap-3">

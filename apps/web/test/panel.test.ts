@@ -180,6 +180,19 @@ beforeAll(async () => {
       'v1/admin/synonyms': {
         items: [{ id: LISTING, term: 'cuchilla', expansion: 'aspa', twoWay: true }],
       },
+      'v1/admin/search-terms?reviewed=false': {
+        items: [
+          {
+            term: 'taladro percutor',
+            example: 'Taladro <percutor>',
+            searches: 3,
+            lastSearchedAt: '2026-12-20T15:00:00.000Z',
+            classification: null,
+            notes: null,
+          },
+        ],
+        pendingRepeated: 1,
+      },
       'v1/admin/organizations?q=asis': {
         items: [{ ...owned, id: ASSISTED, name: 'Organización asistida', ownerAccepted: false }],
       },
@@ -505,6 +518,7 @@ describe('administración de la plataforma', () => {
     'organizaciones?buscar=asis',
     `organizaciones/${ASSISTED}`,
     'sinonimos',
+    'busquedas',
   ];
 
   it('no existe para quien no administra, ni se consulta la API', async () => {
@@ -535,6 +549,7 @@ describe('administración de la plataforma', () => {
       ['Organización asistida', 'Sin aceptar', 'Crear organización'],
       ['Invitar al propietario', 'Cargar datos en su panel', 'Cambiar límite'],
       ['En ambos sentidos', 'Quitar cuchilla y aspa', 'También al revés'],
+      ['Taladro &lt;percutor&gt;', '1 búsqueda repetida por clasificar', 'Falta oferta'],
     ];
     for (const [index, path] of PATHS.entries()) {
       const { response, body } = await get(`/admin/${path}`);

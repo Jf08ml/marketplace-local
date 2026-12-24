@@ -469,9 +469,10 @@ La tarea se inserta en la **misma transacción** que el cambio de negocio. El wo
 Eventos en tablas propias. **No se incorpora PostHog** en el MVP: los indicadores aprobados se obtienen con SQL.
 
 - La visita se representa con un hash que cambia a diario; permite descartar repeticiones, no seguir personas. Su clave se deriva de `AUTH_ENCRYPTION_KEY` (HKDF), sin otro secreto por ambiente.
-- Antes de guardar una búsqueda se eliminan correos y números de teléfono.
+- Antes de guardar una búsqueda se eliminan correos y números de siete cifras o más (teléfonos y cédulas). Si se quitó algo, el texto no llega a la lista de búsquedas sin resultados.
+- La web registra búsquedas, vistas y contactos desde el navegador, después de mostrar la página: sin JavaScript no se cuentan.
 - Se guarda barrio, no coordenadas. No se guarda IP ni usuario.
-- Retención propuesta: 90 días de detalle y totales diarios sin límite. **Pendiente:** la tarea de borrado aún no existe; debe estar lista antes de los 90 días de uso real.
+- Retención propuesta: 90 días de detalle y totales diarios sin límite. El worker borra el detalle cada día (`app.purge_analytics`, S4-05). **Los totales diarios llegan con S4-12:** deben existir antes de los 90 días de uso real, o se pierde ese historial.
 - Se excluyen robots conocidos y miembros del propio negocio.
 
 ## 14. Logging y monitoreo

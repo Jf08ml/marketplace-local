@@ -218,6 +218,20 @@
       "when": 1798131037302,
       "tag": "0030_contact_access",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798131950407,
+      "tag": "0031_analytics_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798131954670,
+      "tag": "0032_analytics_access",
+      "breakpoints": true
     }
   ]
 }

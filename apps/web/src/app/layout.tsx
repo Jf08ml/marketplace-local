@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { TrackPath } from '@/features/marketplace/record-visit';
 import { SiteFooter, SiteHeader } from '@/features/layout/site-header';
 import './globals.css';
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <main id="contenido" className="flex-1">
           {children}
         </main>
+        <TrackPath />
         <SiteFooter />
       </body>
     </html>
