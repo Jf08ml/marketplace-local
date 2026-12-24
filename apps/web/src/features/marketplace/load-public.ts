@@ -7,6 +7,7 @@ import type {
   PublicBusiness,
   PublicListing,
   PublicListingList,
+  PublicPages,
   SearchResults,
 } from '@marketplace/contracts';
 import { publicGet } from '@/lib/public-api';
@@ -47,6 +48,14 @@ export const loadCategories = cache(async () => {
   const categories = await publicGet<{ items: Category[] }>('categories', CATALOG_SECONDS);
   return categories?.items ?? [];
 });
+
+/** Categorías con publicaciones en la ciudad. Son una ayuda: si fallan, no hay ninguna. */
+export async function loadCategoriesWithListings(city: string): Promise<string[]> {
+  const pages = await publicGet<PublicPages>('pages', CATALOG_SECONDS).catch(() => null);
+  return (pages?.categories ?? [])
+    .filter((item) => item.city === city)
+    .map((item) => item.category);
+}
 
 /** Con nombres que se distinguen entre sí. */
 export async function loadNeighborhoods(city: string): Promise<Neighborhood[]> {

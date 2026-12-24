@@ -10,6 +10,7 @@ import {
   readPrice,
   readSearch,
   searchPath,
+  suggestCategories,
 } from './search-filters';
 
 const catalogs = {
@@ -47,6 +48,38 @@ it('solo los barrios repetidos llevan su comuna', () => {
       item('El Dorado', 'Comuna 9'),
     ]).map(({ name }) => name),
   ).toEqual(['Altico', 'El Dorado (Comuna 8)', 'El Dorado (Comuna 9)']);
+});
+
+describe('categorías sugeridas', () => {
+  const item = (slug: string, parentId: string | null = null) => ({
+    id: slug,
+    parentId,
+    name: slug,
+    slug,
+    allowedListingTypes: [],
+  });
+  const all = [
+    item('hogar'),
+    item('plomeria', 'hogar'),
+    item('ferreteria'),
+    item('pintura', 'ferreteria'),
+    item('tubos', 'ferreteria'),
+    item('vacia'),
+  ];
+  const full = ['hogar', 'plomeria', 'ferreteria', 'pintura', 'tubos'];
+  const suggest = (slugs: string[], chosen?: string) =>
+    suggestCategories(all, slugs, chosen).map(({ slug }) => slug);
+
+  it('sin filtro, solo las principales con publicaciones', () => {
+    expect(suggest(full)).toEqual(['hogar', 'ferreteria']);
+    expect(suggest([])).toEqual([]);
+  });
+
+  it('con una elegida, primero ella y su familia', () => {
+    expect(suggest(full, 'tubos')).toEqual(['tubos', 'ferreteria', 'pintura', 'hogar']);
+    expect(suggest(full, 'hogar')).toEqual(['hogar', 'plomeria', 'ferreteria']);
+    expect(suggest(['pintura'], 'tubos')).toEqual(['pintura']);
+  });
 });
 
 describe('búsqueda desde la dirección', () => {

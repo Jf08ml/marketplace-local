@@ -43,6 +43,30 @@ export function distinctNames(items: Neighborhood[]): Neighborhood[] {
   );
 }
 
+const MAX_SUGGESTIONS = 6;
+
+/**
+ * Categorías para seguir explorando cuando no hay resultados (RF-BUS-08). Solo las que tienen
+ * publicaciones: primero la elegida en el filtro y su familia, después las principales.
+ */
+export function suggestCategories(
+  categories: Category[],
+  withListings: string[],
+  chosenSlug?: string,
+): Category[] {
+  const chosen = categories.find(({ slug }) => slug === chosenSlug);
+  const familyId = chosen && (chosen.parentId ?? chosen.id);
+  const rank = (category: Category) => {
+    if (chosen && category.id === chosen.id) return 0;
+    if (familyId && (category.id === familyId || category.parentId === familyId)) return 1;
+    return category.parentId === null ? 2 : 3;
+  };
+  return categories
+    .filter((category) => withListings.includes(category.slug) && rank(category) < 3)
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, MAX_SUGGESTIONS);
+}
+
 const money = (value: number) => `$ ${value.toLocaleString('es-CO')}`;
 
 /**

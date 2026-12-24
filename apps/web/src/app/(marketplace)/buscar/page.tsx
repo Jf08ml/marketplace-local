@@ -8,6 +8,7 @@ import { SelectField, TextField } from '@/components/ui/field';
 import { ListingGrid } from '@/features/marketplace/listing-grid';
 import {
   loadCategories,
+  loadCategoriesWithListings,
   loadCities,
   loadNeighborhoods,
   searchListings,
@@ -18,6 +19,7 @@ import {
   first,
   readSearch,
   searchPath,
+  suggestCategories,
   TYPE_OPTIONS,
   type SearchParams,
 } from '@/features/marketplace/search-filters';
@@ -41,6 +43,10 @@ export default async function SearchPage({ searchParams }: Props) {
   // Con una sola ciudad, la dirección no la necesita.
   const cityParam = cities.length > 1 ? city.slug : null;
   const isNextPage = 'cursor' in input;
+  const suggestions =
+    list && !list.items.length && !isNextPage
+      ? suggestCategories(categories, await loadCategoriesWithListings(city.slug), input.category)
+      : [];
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6 px-4 py-6">
@@ -120,6 +126,26 @@ export default async function SearchPage({ searchParams }: Props) {
             )}
           </Card>
         ))}
+
+      {suggestions.length > 0 && (
+        <nav aria-labelledby="sugerencias" className="grid gap-3">
+          <h2 id="sugerencias" className="text-lg font-bold">
+            Explora por categoría
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {suggestions.map(({ slug, name }) => (
+              <li key={slug}>
+                <Link
+                  href={`/${city.slug}/${slug}`}
+                  className="flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold hover:bg-brand-50"
+                >
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </div>
   );
 }

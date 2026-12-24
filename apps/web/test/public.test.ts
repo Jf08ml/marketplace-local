@@ -125,7 +125,10 @@ const catalogs: Record<string, unknown> = {
   pages: {
     businesses: [business.slug],
     listings: [product.slug],
-    categories: [{ city: 'neiva', category: 'pintura' }],
+    categories: [
+      { city: 'neiva', category: 'ferreteria' },
+      { city: 'neiva', category: 'pintura' },
+    ],
   },
 };
 
@@ -262,6 +265,7 @@ describe('páginas indexables', () => {
     const { body } = await get('/sitemap.xml');
     expect([...body.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])).toEqual([
       `${SITE}/`,
+      `${SITE}/neiva/ferreteria`,
       `${SITE}/neiva/pintura`,
       `${SITE}/negocio/${business.slug}`,
       `${SITE}/p/${product.slug}`,
@@ -386,6 +390,20 @@ describe('buscar', () => {
     expect(textOf((await get(`/buscar?q=nada&desde=${SEARCH_CURSOR}`)).body)).toContain(
       'Ver desde el principio',
     );
+  });
+
+  it('sin resultados sugiere categorías con publicaciones (RF-BUS-08)', async () => {
+    const { body } = await get('/buscar?q=nada');
+    expect(textOf(body)).toContain('Explora por categoría');
+    expect(body).toContain('href="/neiva/ferreteria"');
+    expect(body).not.toContain('href="/neiva/vacia"');
+    expect((await get('/buscar?q=nada&categoria=vacia&barrio=altico')).body).toContain(
+      'href="/neiva/ferreteria"',
+    );
+    // Con resultados, en las páginas siguientes o sin buscar no estorba.
+    for (const query of ['?q=aspa', `?q=nada&desde=${SEARCH_CURSOR}`, '']) {
+      expect(textOf((await get(`/buscar${query}`)).body), query).not.toContain('Explora por');
+    }
   });
 
   it('escapa lo que la persona escribió', async () => {
