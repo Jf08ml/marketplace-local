@@ -16,6 +16,9 @@ export async function publicGet<T>(path: string, revalidate = 0): Promise<T | nu
     ...(revalidate ? { next: { revalidate } } : { cache: 'no-store' }),
   });
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`La API respondió ${response.status} en ${path}.`);
+  // Sin parámetros: lo que alguien busca no debe quedar en los registros.
+  if (!response.ok) {
+    throw new Error(`La API respondió ${response.status} en ${path.split('?')[0]}.`);
+  }
   return (await response.json()) as T;
 }

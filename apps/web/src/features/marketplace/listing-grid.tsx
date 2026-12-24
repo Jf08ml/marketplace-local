@@ -1,4 +1,4 @@
-import type { PublicListingCard, PublicListingList } from '@marketplace/contracts';
+import type { PublicListingCard, SearchResults } from '@marketplace/contracts';
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
@@ -68,13 +68,13 @@ function ListingCard({
   );
 }
 
-/** Lista con «Ver más». `path` es la página donde está, sin parámetros. */
+/** Lista con «Ver más». `path` es la página donde está, sin la posición. */
 export function ListingGrid({
   list,
   path,
   showBusiness = true,
 }: {
-  list: PublicListingList;
+  list: SearchResults;
   path: string;
   showBusiness?: boolean;
 }) {
@@ -90,7 +90,7 @@ export function ListingGrid({
       </ul>
       {list.nextCursor && (
         <ButtonLink
-          href={`${path}?desde=${list.nextCursor}`}
+          href={`${path}${path.includes('?') ? '&' : '?'}desde=${list.nextCursor}`}
           rel="nofollow"
           variant="secondary"
           size="lg"

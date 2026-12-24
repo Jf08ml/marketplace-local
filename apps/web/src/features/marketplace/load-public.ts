@@ -3,9 +3,11 @@ import { cache } from 'react';
 import type {
   Category,
   City,
+  Neighborhood,
   PublicBusiness,
   PublicListing,
   PublicListingList,
+  SearchResults,
 } from '@marketplace/contracts';
 import { publicGet } from '@/lib/public-api';
 
@@ -29,6 +31,12 @@ export async function loadListings(filters: Record<string, string>): Promise<Pub
   return list ?? { items: [], nextCursor: null };
 }
 
+/** Los filtros ya vienen comprobados por `readSearch`. */
+export async function searchListings(filters: Record<string, string>): Promise<SearchResults> {
+  const results = await publicGet<SearchResults>(`search?${new URLSearchParams(filters)}`);
+  return results ?? { items: [], nextCursor: null };
+}
+
 /** Ciudades donde opera el marketplace. */
 export const loadCities = cache(async () => {
   const cities = await publicGet<{ items: City[] }>('cities', CATALOG_SECONDS);
@@ -38,6 +46,11 @@ export const loadCategories = cache(async () => {
   const categories = await publicGet<{ items: Category[] }>('categories', CATALOG_SECONDS);
   return categories?.items ?? [];
 });
+
+export async function loadNeighborhoods(city: string): Promise<Neighborhood[]> {
+  const path = `cities/${city}/neighborhoods`;
+  return (await publicGet<{ items: Neighborhood[] }>(path, CATALOG_SECONDS))?.items ?? [];
+}
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** Posición en una lista, de `?desde=`. Un valor inventado se ignora. */

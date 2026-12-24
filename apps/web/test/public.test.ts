@@ -1,6 +1,11 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { PublicBusiness, PublicListing, PublicListingCard } from '@marketplace/contracts';
+import type {
+  PublicBusiness,
+  PublicListing,
+  PublicListingCard,
+  SearchResults,
+} from '@marketplace/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startNext } from './next-server';
 
@@ -110,6 +115,9 @@ const catalogs: Record<string, unknown> = {
       category('3', 'vacia', 'Categoría vacía'),
     ],
   },
+  'cities/neiva/neighborhoods': {
+    items: [{ id: 'n1', name: 'Altico', slug: 'altico', zone: null }],
+  },
   pages: {
     businesses: [business.slug],
     listings: [product.slug],
@@ -124,6 +132,8 @@ let down = false;
 /** Publicaciones y negocios retirados después de la primera visita. */
 let removed: string[] = [];
 let cookies: (string | undefined)[] = [];
+let searches: Record<string, string>[] = [];
+const SEARCH_CURSOR = `1.500000_${CURSOR}`;
 
 const byPath = (path: string, query: URLSearchParams): unknown => {
   if (path in catalogs) return catalogs[path];
@@ -131,6 +141,14 @@ const byPath = (path: string, query: URLSearchParams): unknown => {
   if (path === `businesses/${business.slug}`) return business;
   if (path === `listings/${product.slug}`) return product;
   if (path === `listings/${service.slug}`) return service;
+  if (path === 'search') {
+    searches.push(Object.fromEntries(query));
+    const found = query.get('q') === 'aspa' && !removed.includes(product.slug);
+    return {
+      items: found ? [card] : [],
+      nextCursor: found && !query.get('cursor') ? SEARCH_CURSOR : null,
+    } satisfies SearchResults;
+  }
   if (path === 'listings') {
     if (query.get('category') === 'vacia') return { items: [], nextCursor: null };
     return { items: [card], nextCursor: query.get('cursor') ? null : CURSOR };
@@ -160,6 +178,7 @@ beforeEach(() => {
   down = false;
   removed = [];
   cookies = [];
+  searches = [];
 });
 afterAll(async () => {
   await Promise.all([server?.stop(), closed?.stop()]);
@@ -204,14 +223,18 @@ describe('páginas indexables', () => {
     expect(canonicalOf(body)).toBeUndefined();
   });
 
-  it.each(['/neiva/vacia', `/neiva/pintura?desde=${CURSOR}`, '/ingresar', '/legal/fuentes'])(
-    '%s no se indexa nunca',
-    async (path) => {
-      const { status, body } = await get(path);
-      expect(status).toBe(200);
-      expect(robotsOf(body)).toContain('noindex');
-    },
-  );
+  it.each([
+    '/neiva/vacia',
+    `/neiva/pintura?desde=${CURSOR}`,
+    '/ingresar',
+    '/legal/fuentes',
+    '/buscar',
+    '/buscar?q=aspa',
+  ])('%s no se indexa nunca', async (path) => {
+    const { status, body } = await get(path);
+    expect(status).toBe(200);
+    expect(robotsOf(body)).toContain('noindex');
+  });
 
   it.each([
     '/neiva/inventada',
@@ -302,6 +325,72 @@ describe('contenido', () => {
     ]) {
       expect(body).toContain(expected);
     }
+  });
+});
+
+describe('buscar', () => {
+  it('desde la portada, sin JavaScript', async () => {
+    const { body } = await get('/');
+    expect(body).toContain('<form role="search" action="/buscar">');
+    expect(body).toContain('name="q"');
+  });
+
+  it('muestra resultados con el aviso general y la página siguiente (CA-09)', async () => {
+    const { status, body } = await get('/buscar?q=aspa&categoria=pintura&maximo=20.000&tipo=');
+    expect(status).toBe(200);
+    expect(searches).toEqual([
+      { q: 'aspa', city: 'neiva', category: 'pintura', maxPrice: '20000' },
+    ]);
+    const text = textOf(body);
+    expect(text).toContain('Resultados para «aspa»');
+    expect(text).toContain('Aspa de prueba');
+    expect(text.split(NOTICE)).toHaveLength(2);
+    expect(text).toContain('Es general del negocio, no de una sede.');
+    expect(text).toContain('Filtros (2)');
+    expect(body).toContain(
+      `href="/buscar?q=aspa&amp;categoria=pintura&amp;maximo=20000&amp;desde=${SEARCH_CURSOR}"`,
+    );
+    // Cada filtro se quita por separado.
+    expect(body).toContain('href="/buscar?q=aspa&amp;maximo=20000"');
+    expect(body).toContain('Quitar filtro: Pintura');
+  });
+
+  it('conserva lo elegido en el formulario', async () => {
+    const { body } = await get('/buscar?q=aspa&barrio=altico');
+    expect(body).toContain('<option value="altico" selected="">');
+    expect(body).toMatch(/name="q"[^>]*value="aspa"|value="aspa"[^>]*name="q"/);
+  });
+
+  it('sin texto o con un precio mal escrito no busca', async () => {
+    expect(textOf((await get('/buscar')).body)).toContain('Buscar en Neiva');
+    expect(textOf((await get('/buscar?q=aspa&minimo=mil')).body)).toContain('solo con números');
+    expect(searches).toEqual([]);
+  });
+
+  it('sin resultados propone qué hacer', async () => {
+    expect(textOf((await get('/buscar?q=nada')).body)).toContain('Prueba con menos palabras');
+    expect(textOf((await get('/buscar?q=nada&barrio=altico')).body)).toContain(
+      'Quitar los filtros',
+    );
+    expect(textOf((await get(`/buscar?q=nada&desde=${SEARCH_CURSOR}`)).body)).toContain(
+      'Ver desde el principio',
+    );
+  });
+
+  it('escapa lo que la persona escribió', async () => {
+    const { body } = await get(`/buscar?q=${encodeURIComponent('<img src=x onerror=1>"')}`);
+    expect(body).not.toContain('<img src=x');
+  });
+
+  it('lo retirado deja de aparecer en la siguiente búsqueda (CA-01)', async () => {
+    expect((await get('/buscar?q=aspa')).body).toContain('/p/aspa-de-prueba');
+    removed = [product.slug];
+    expect((await get('/buscar?q=aspa')).body).not.toContain('/p/aspa-de-prueba');
+  });
+
+  it('avisa si la búsqueda no responde', async () => {
+    down = true;
+    expect((await get('/buscar?q=aspa')).status).toBe(500);
   });
 });
 

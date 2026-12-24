@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { ButtonLink } from '@/components/ui/button';
 import { loadCategories, loadCities } from '@/features/marketplace/load-public';
+import { SearchBox } from '@/features/marketplace/search-box';
 import { sketchesHidden } from '@/features/sketches/visibility';
 import { publicMetadata } from '@/lib/site';
 
@@ -27,8 +28,11 @@ export default async function HomePage() {
           Encuentra productos y servicios de negocios de Neiva
         </h1>
         <p className="text-lg text-muted">
-          Explora por categoría. El sitio está en construcción: todavía hay pocos negocios.
+          Busca o explora por categoría. El sitio está en construcción: todavía hay pocos negocios.
         </p>
+        <form action="/buscar" role="search">
+          <SearchBox />
+        </form>
       </div>
 
       {main.length > 0 &&
