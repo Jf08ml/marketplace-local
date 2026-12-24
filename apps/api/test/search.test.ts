@@ -1,10 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import {
-  searchResultsSchema,
-  type SearchResults,
-  type Synonym,
-  type LISTING_STATUSES,
-} from '@marketplace/contracts';
+import { searchResultsSchema, type SearchResults, type Synonym } from '@marketplace/contracts';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -16,22 +11,7 @@ import { DatabaseService } from '../src/database/database.service.js';
 import { hashToken } from '../src/modules/auth/index.js';
 import { JobRunner } from '../src/modules/jobs/index.js';
 import { createJob, createOrganization, createUser, owner } from './isolation/fixtures.js';
-
-type Status = (typeof LISTING_STATUSES)[number];
-interface Item {
-  slug: string;
-  title: string;
-  category: string;
-  brand?: string;
-  model?: string;
-  description?: string;
-  /** Tipo de servicio: sin él es un producto. */
-  service?: string;
-  price?: number | null;
-  availability?: string;
-  status?: Status;
-  business?: string;
-}
+import { CATALOG, QUERIES, type Item } from './search-queries.js';
 
 let app: NestExpressApplication;
 let base: string;
@@ -129,64 +109,6 @@ async function admin(method: string, path = '', body?: object, who = cookies.pla
   };
 }
 
-const CATALOG: Item[] = [
-  {
-    slug: 'aspa-samurai',
-    title: 'Aspa para ventilador Samurai 18"',
-    category: 'repuestos-para-electrodomesticos',
-    brand: 'Samurai',
-    price: 18_000,
-  },
-  {
-    slug: 'motor-ventilador',
-    title: 'Motor para ventilador de pedestal',
-    category: 'repuestos-para-electrodomesticos',
-    description: 'Compatible según el comercio con varias aspas.',
-    price: 65_000,
-    availability: 'ON_REQUEST',
-  },
-  {
-    slug: 'cuchilla-licuadora',
-    title: 'Cuchilla de licuadora Oster',
-    category: 'repuestos-para-electrodomesticos',
-    brand: 'Oster',
-    model: 'BLST-4655',
-    price: 22_000,
-  },
-  {
-    slug: 'tubo-media',
-    title: 'Tubo PVC presión 1/2 x 6 metros',
-    category: 'materiales-de-plomeria',
-    price: 19_500,
-  },
-  {
-    slug: 'tubo-tres-cuartos',
-    title: 'Tubo PVC presión 3/4 x 6 metros',
-    category: 'materiales-de-plomeria',
-    price: 28_000,
-  },
-  {
-    slug: 'llave-lavaplatos',
-    title: 'Llave para lavaplatos cuello alto',
-    category: 'materiales-de-plomeria',
-    availability: 'OUT_OF_STOCK',
-    price: 74_900,
-  },
-  {
-    slug: 'vinilo-blanco',
-    title: 'Pintura vinilo blanco tipo 1',
-    category: 'pintura',
-    price: 89_000,
-  },
-  { slug: 'esmalte', title: 'Esmalte sintético azul', category: 'pintura' },
-  {
-    slug: 'destape',
-    title: 'Destape de cañerías a domicilio',
-    category: 'plomeria',
-    service: 'destape-de-canerias',
-  },
-];
-
 beforeAll(async () => {
   Logger.overrideLogger(false);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -254,34 +176,10 @@ describe('encontrar', () => {
     expect((await find('cuchiya ventilador samurai'))[0]).toBe('aspa-samurai');
   });
 
-  // Consultas de ejemplo. Las reales salen de las entrevistas y se añaden aquí.
-  it.each([
-    ['ASPA VENTILADOR', 'aspa-samurai'],
-    ['aspas para ventiladores', 'aspa-samurai'],
-    ['aspa ventilador 18 pulgadas', 'aspa-samurai'],
-    ['bentilador samurai', 'aspa-samurai'],
-    ['ventiladr', 'aspa-samurai'],
-    ['cuchilla licuadora', 'cuchilla-licuadora'],
-    ['cuchiya licuadora', 'cuchilla-licuadora'],
-    ['blst4655', 'cuchilla-licuadora'],
-    ['BLST 4655', 'cuchilla-licuadora'],
-    ['blst-4655', 'cuchilla-licuadora'],
-    ['tubo 1/2', 'tubo-media'],
-    ['tubo pvc 3/4', 'tubo-tres-cuartos'],
-    ['yave labaplatos', 'llave-lavaplatos'],
-    ['pintura blanca', 'vinilo-blanco'],
-    ['binilo', 'vinilo-blanco'],
-    ['esmalte azul', 'esmalte'],
-    ['cañerias tapadas destape', 'destape'],
-    ['destape de caneria', 'destape'],
-    ['destapar cañería', 'destape'],
-  ])('«%s» encuentra primero %s', async (query, expected) => {
-    expect((await find(query))[0]).toBe(expected);
-  });
-
-  // También son «Materiales de plomería»: no hay un primero indiscutible.
-  it.each(['plomero', 'plomería'])('«%s» encuentra el servicio', async (query) => {
-    expect(await find(query)).toContain('destape');
+  it.each(QUERIES)('«$query» encuentra $listing', async ({ query, listing, position }) => {
+    const found = await find(query);
+    if (position === 'FIRST') expect(found[0]).toBe(listing);
+    else expect(found).toContain(listing);
   });
 
   it('una medida no se confunde con otra', async () => {
@@ -394,6 +292,71 @@ describe('filtrar', () => {
     ['x', { sort: 'precio' }],
   ])('rechaza «%s» con %o', async (query, options) => {
     expect((await search(query, options)).status).toBe(400);
+  });
+});
+
+describe('ubicación y sedes', () => {
+  async function shopWith(visibility: string, title: string, sites = ['altico']) {
+    const business = await createBusiness();
+    for (const [index, site] of sites.entries()) {
+      const { id: branch } = await one(
+        'insert into branches (organization_id, business_id, name) values ($1, $2, $3) returning id',
+        [org, business, `Sede ${index}`],
+      );
+      await owner.query(
+        `insert into business_locations (organization_id, business_id, branch_id, city_id,
+           neighborhood_id, address, address_notes, position, visibility)
+         values ($1, $2, $3, ${neiva},
+           (select id from neighborhoods where slug = $4 and city_id = ${neiva}),
+           'Dirección reservada 123', 'Nota reservada',
+           st_setsrid(st_makepoint(-75.28942, 2.92735), 4326)::geography, $5)`,
+        [org, business, branch, site, visibility],
+      );
+    }
+    const slug = `sede-${randomBytes(4).toString('hex')}`;
+    await add({ slug, title, category: 'pintura', business });
+    await work();
+    return slug;
+  }
+
+  it('una sede oculta se encuentra en su ciudad, pero ningún filtro dice su barrio (CA-08)', async () => {
+    const slug = await shopWith('HIDDEN', 'Carretilla reforzada');
+    const { json } = await search('carretilla');
+    expect(json.items.map((item) => item.slug)).toEqual([slug]);
+    for (const hidden of ['reservada', '-75.28', 'altico', 'Altico']) {
+      expect(JSON.stringify(json)).not.toContain(hidden);
+    }
+    const { rows } = await owner.query(`select slug from neighborhoods where city_id = ${neiva}`);
+    const found = await Promise.all(
+      rows.map(({ slug: site }) => find('carretilla', { neighborhood: site })),
+    );
+    expect(found.length).toBeGreaterThan(200);
+    expect(found.flat()).toEqual([]);
+  });
+
+  it('una sede aproximada sí se encuentra por su barrio, sin la dirección (CA-08)', async () => {
+    const slug = await shopWith('APPROXIMATE', 'Pulidora angular');
+    const { json } = await search('pulidora', { neighborhood: 'altico' });
+    expect(json.items.map((item) => item.slug)).toEqual([slug]);
+    expect(JSON.stringify(json)).not.toContain('reservada');
+    expect(await find('pulidora', { neighborhood: 'canaima' })).toEqual([]);
+  });
+
+  it('con dos sedes aparece una vez y no dice en cuál hay (CA-09)', async () => {
+    const slug = await shopWith('PUBLIC', 'Compresor portátil', ['altico', 'canaima']);
+    const results = await Promise.all(
+      ['', 'altico', 'canaima'].map((site) =>
+        search('compresor', {
+          availability: 'IN_STOCK',
+          ...(site && { neighborhood: site }),
+        }),
+      ),
+    );
+    for (const { json } of results) {
+      expect(json).toEqual(results[0]!.json);
+      expect(json.items.map((item) => item.slug)).toEqual([slug]);
+      expect(JSON.stringify(json)).not.toContain('Sede');
+    }
   });
 });
 

@@ -407,7 +407,7 @@ Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-p
 2. **Expandir:** aplicar sinónimos exactos o muy parecidos, por ejemplo `cuchiya` ≈ `cuchilla` → `aspa`.
 3. **Consultar:** texto completo en español con pesos (título A; marca, referencia y categoría B; descripción C), más `pg_trgm` para errores. El parecido se mide sobre cómo suena la palabra (`ll`=`y`, `b`=`v`, `s`=`c`=`z`), y solo si la palabra exacta tiene menos de 3 resultados; nunca con números ni palabras de menos de 4 letras. Deben coincidir al menos el 60 % de las palabras. Las referencias técnicas usan además una configuración sin raíces de palabras.
 4. **Filtrar:** contra las vistas públicas, así una suspensión se aplica de inmediato.
-5. **Ordenar:** palabras encontradas, relevancia textual, disponibilidad general confirmada por el negocio, distancia y calidad de la ficha. Los pesos se ajustan con un conjunto de unas 50 consultas reales.
+5. **Ordenar:** palabras encontradas, relevancia textual, disponibilidad general confirmada por el negocio, distancia y calidad de la ficha. Los pesos se ajustan con un conjunto de unas 50 consultas reales. Se guardan en `apps/api/test/search-queries.ts`.
 
 **Reindexación (S3-04):** guardar una publicación publicada crea `search.reindex-listing` en la misma transacción. La función SQL de la tarea prepara el texto; el worker no lee publicaciones ni el índice. Un índice atrasado solo afecta el texto: precio, disponibilidad y visibilidad se leen siempre de las vistas públicas.
 
