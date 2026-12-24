@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   ListingDecision,
   ListingReview,
@@ -16,12 +16,11 @@ import { ListingsService } from '../catalog/index.js';
 import { Mailer } from '../mail/index.js';
 import { MODERATION_ERRORS } from './moderation-errors.js';
 import { ModerationRepository } from './moderation.repository.js';
+import { notifyOwners } from './notify-owners.js';
 import { verificationMail } from './verification-mail.js';
 
 @Injectable()
 export class ModerationService {
-  private readonly logger = new Logger(ModerationService.name);
-
   constructor(
     private readonly db: DatabaseService,
     private readonly repository: ModerationRepository,
@@ -68,24 +67,19 @@ export class ModerationService {
     const owners = await this.run(userId, (tx) =>
       this.repository.decideVerification(tx, id, input),
     );
-    const sent = await Promise.allSettled(
+    return notifyOwners(
+      this.mailer,
       owners.map(({ email, businessName }) =>
-        this.mailer.send(verificationMail(email, this.env.WEB_ORIGIN, businessName, input)),
+        verificationMail(email, this.env.WEB_ORIGIN, businessName, input),
       ),
     );
-    for (const result of sent) {
-      // Sin destinatario en el registro. La decisión ya está guardada y se ve en el panel.
-      if (result.status === 'rejected') {
-        this.logger.error(
-          `No se pudo avisar una verificación: ${(result.reason as Error).message}`,
-        );
-      }
-    }
-    return { notified: sent.some(({ status }) => status === 'fulfilled') };
   }
 
   async listListings(userId: string): Promise<ListingReviewList> {
-    return { items: await this.run(userId, (tx) => this.repository.listListings(tx)) };
+    return this.run(userId, async (tx) => ({
+      items: await this.repository.listPending(tx),
+      suspended: await this.repository.listSuspended(tx),
+    }));
   }
 
   getListing(userId: string, id: string): Promise<ListingReview> {

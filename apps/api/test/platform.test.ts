@@ -3,8 +3,11 @@ import type {
   AdminOrganization,
   Business,
   LegalInfo,
+  ModerationHistory,
   Organization,
   ReceivedInvitation,
+  Report,
+  ReportList,
   Verification,
   VerificationSummary,
 } from '@marketplace/contracts';
@@ -221,6 +224,15 @@ describe('acceso a la administración', () => {
       ['POST', `admin/organizations/${id}/owner-invitation`],
       ['PUT', `admin/organizations/${id}/listing-limit`],
       ['POST', `admin/organizations/${id}/legal-info`],
+      ['GET', 'admin/reports'],
+      ['GET', `admin/reports/${id}`],
+      ['POST', `admin/reports/${id}/take`],
+      ['POST', `admin/reports/${id}/decision`],
+      ['POST', `admin/listings/${id}/moderation`],
+      ['GET', `admin/listings/${id}/moderation`],
+      ['POST', `admin/businesses/${id}/moderation`],
+      ['POST', `admin/organizations/${id}/moderation`],
+      ['GET', `admin/organizations/${id}/moderation`],
     ];
     for (const [method, path] of routes) {
       const body = method === 'GET' ? undefined : {};
@@ -241,6 +253,9 @@ describe('acceso a la administración', () => {
       sql`select app.read_legal_info(${org}, 'motivo de sobra')`,
       sql`select app.set_listing_limit(${org}, 9000, 'motivo de sobra')`,
       sql`select app.create_assisted_organization('Otra', 'COMPANY')`,
+      sql`select app.take_report(${business})`,
+      sql`select app.decide_report(${business}, null, 'motivo de sobra')`,
+      sql`select app.moderate('BUSINESS', ${business}, 'SUSPEND', 'motivo de sobra')`,
     ]) {
       await expect(db.asPlatform(boss.id, (tx) => tx.execute(call))).rejects.toMatchObject({
         cause: { code: 'MP403' },
@@ -256,6 +271,9 @@ describe('acceso a la administración', () => {
       sql`update organizations set listing_limit = 9 where id = ${org}`,
       sql`select * from organization_legal_info`,
       sql`select token_hash from membership_invitations`,
+      sql`select reporter_user_id from reports`,
+      sql`update reports set status = 'DISMISSED'`,
+      sql`delete from moderation_actions`,
     ]) {
       await expect(db.asPlatform(reviewer.id, (tx) => tx.execute(statement))).rejects.toMatchObject(
         { cause: { code: '42501' } },
@@ -630,5 +648,290 @@ describe('incorporación asistida (CA-07 y CA-10)', () => {
     expect(await audits(id, 'organization.listing_limit_changed')).toEqual([
       { actor_type: 'PLATFORM', changes: { from: 10, to: 200, reason: body.reason } },
     ]);
+  });
+});
+
+describe('reportes y suspensión (F13)', () => {
+  const REASON = 'La foto no corresponde al producto.';
+  const slugOf = async (table: 'listings' | 'businesses', id: string): Promise<string> =>
+    (await owner.query(`select slug from ${table} where id = $1`, [id])).rows[0].slug;
+  const report = (who: Person | null, slug: string, overrides: object = {}) =>
+    api(who, 'POST', 'reports', {
+      type: 'LISTING',
+      slug,
+      reason: 'FALSE_INFO',
+      details: null,
+      ...overrides,
+    });
+  const tray = async () => (await api<ReportList>(reviewer, 'GET', 'admin/reports')).json.items;
+  const open = async (listingId: string) =>
+    (await tray()).filter(({ listing }) => listing?.id === listingId);
+  const take = (id: string) => api(reviewer, 'POST', `admin/reports/${id}/take`, {});
+  const decideReport = (id: string, body: object) =>
+    api<{ notified: boolean }>(reviewer, 'POST', `admin/reports/${id}/decision`, body);
+  const moderate = (kind: string, id: string, action: string, reason = REASON) =>
+    api<{ notified: boolean }>(reviewer, 'POST', `admin/${kind}/${id}/moderation`, {
+      action,
+      reason,
+    });
+  const isPublic = async (path: string) => (await api(null, 'GET', `public/${path}`)).status;
+  const reportStatus = async (id: string) =>
+    (await owner.query('select status from reports where id = $1', [id])).rows[0].status;
+
+  /** Publicación visible de un negocio activo. */
+  async function published() {
+    const ready = await activeBusiness();
+    const listing = await createListing(ready);
+    inbox.messages = [];
+    return { ready, listing, slug: await slugOf('listings', listing) };
+  }
+
+  it('exige cuenta y solo acepta lo que está a la vista', async () => {
+    const { ready, slug } = await published();
+    const visitor = await person();
+    expect((await report(null, slug)).status).toBe(401);
+    expect((await report(visitor, 'no-existe')).status).toBe(404);
+    expect((await report(visitor, slug, { type: 'BUSINESS' })).status).toBe(404);
+    const hidden = await createListing(ready);
+    await api(ready.boss, 'POST', `orgs/${ready.org}/listings/${hidden}/pause`, {});
+    expect((await listingStatus(hidden)).status).toBe('PAUSED');
+    expect((await report(visitor, await slugOf('listings', hidden))).status).toBe(404);
+
+    // «Otro» hay que explicarlo.
+    expect((await report(visitor, slug, { reason: 'OTHER' })).status).toBe(400);
+    expect((await report(visitor, slug, { reason: 'OTRO' })).status).toBe(400);
+    expect((await report(visitor, slug)).status).toBe(204);
+    expect((await report(visitor, slug)).status).toBe(409);
+    // Otra persona sí puede.
+    expect((await report(await person(), slug)).status).toBe(204);
+  });
+
+  it('dos reportes simultáneos de la misma persona dejan uno', async () => {
+    const { listing, slug } = await published();
+    const visitor = await person();
+    const results = await Promise.all([report(visitor, slug), report(visitor, slug)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([204, 409]);
+    expect(await open(listing)).toHaveLength(1);
+  });
+
+  it('limita los reportes de una cuenta', async () => {
+    const visitor = await person();
+    for (let count = 0; count < 20; count++) await report(visitor, 'no-existe');
+    expect((await report(visitor, 'no-existe')).status).toBe(429);
+  });
+
+  it('desestimar exige tomarlo, deja el motivo y no toca ni avisa al negocio', async () => {
+    const { listing, slug } = await published();
+    const visitor = await person();
+    await report(visitor, slug, { details: 'El precio no es cierto.' });
+    const [first] = await open(listing);
+    const dismiss = { decision: 'DISMISS', reason: 'El precio sí coincide.' };
+    expect((await decideReport(first!.id, dismiss)).status).toBe(409);
+    expect((await take(first!.id)).status).toBe(204);
+    expect((await take(first!.id)).status).toBe(409);
+
+    const detail = await api<Report>(reviewer, 'GET', `admin/reports/${first!.id}`);
+    expect(detail.json).toMatchObject({
+      status: 'IN_REVIEW',
+      reason: 'FALSE_INFO',
+      details: 'El precio no es cierto.',
+      listing: { id: listing, status: 'PUBLISHED' },
+      others: [],
+    });
+    expect(JSON.stringify(detail.json)).not.toContain(visitor.id);
+
+    expect((await decideReport(first!.id, { ...dismiss, reason: 'corto' })).status).toBe(400);
+    expect((await decideReport(first!.id, dismiss)).status).toBe(200);
+    expect(await reportStatus(first!.id)).toBe('DISMISSED');
+    expect((await listingStatus(listing)).status).toBe('PUBLISHED');
+    expect(inbox.messages).toEqual([]);
+    const { rows } = await owner.query(
+      "select changes from audit_logs where action = 'report.dismissed' and target_id = $1",
+      [first!.id],
+    );
+    expect(rows).toEqual([{ changes: { reason: dismiss.reason } }]);
+    // Cerrado el anterior, puede volver a reportar.
+    expect((await report(visitor, slug)).status).toBe(204);
+  });
+
+  it('suspender la publicación la retira, avisa sin decir quién reportó y cierra los demás', async () => {
+    const { ready, listing, slug } = await published();
+    const visitor = await person();
+    await report(visitor, slug);
+    await report(await person(), slug);
+    const [first, second] = await open(listing);
+    await take(first!.id);
+    const suspend = { decision: 'SUSPEND', target: 'LISTING', reason: REASON };
+    expect((await decideReport(first!.id, suspend)).json).toEqual({ notified: true });
+
+    expect(await isPublic(`listings/${slug}`)).toBe(404);
+    expect(await listingStatus(listing)).toEqual({ status: 'SUSPENDED', status_reason: REASON });
+    expect(await reportStatus(first!.id)).toBe('RESOLVED');
+    expect(await reportStatus(second!.id)).toBe('RESOLVED');
+    expect(inbox.messages.map(({ to }) => to)).toEqual([ready.boss.email]);
+    expect(inbox.messages[0]!.text).toContain(REASON);
+    expect(inbox.messages[0]!.text).not.toMatch(/report/i);
+
+    // El negocio la corrige, pero no puede volver a publicarla ni archivarla.
+    const path = `orgs/${ready.org}/listings/${listing}`;
+    expect(
+      (
+        await api(
+          ready.boss,
+          'PUT',
+          path,
+          listingInput(ready.business, { title: 'Título corregido' }),
+        )
+      ).status,
+    ).toBe(200);
+    for (const action of ['publish', 'pause', 'archive']) {
+      expect((await api(ready.boss, 'POST', `${path}/${action}`, {})).status, action).toBe(409);
+    }
+    expect((await listingStatus(listing)).status).toBe('SUSPENDED');
+
+    const reviews = await api<{ suspended: { id: string }[] }>(reviewer, 'GET', 'admin/listings');
+    expect(reviews.json.suspended.map(({ id }) => id)).toContain(listing);
+    expect((await moderate('listings', listing, 'RESTORE')).status).toBe(200);
+    expect(await listingStatus(listing)).toEqual({ status: 'PUBLISHED', status_reason: null });
+    expect(await isPublic(`listings/${slug}`)).toBe(200);
+    expect((await moderate('listings', listing, 'RESTORE')).status).toBe(409);
+
+    const history = await api<ModerationHistory>(
+      reviewer,
+      'GET',
+      `admin/listings/${listing}/moderation`,
+    );
+    expect(history.json.items).toMatchObject([
+      { action: 'RESTORE', reason: REASON, own: true },
+      { action: 'SUSPEND', target: { type: 'LISTING', name: 'Título corregido' }, own: true },
+    ]);
+    expect(await audits(ready.org, 'listing.status_changed')).toContainEqual({
+      actor_type: 'PLATFORM',
+      changes: { from: 'PUBLISHED', to: 'SUSPENDED', reason: REASON },
+    });
+  });
+
+  it('desde una publicación reportada se puede suspender el negocio', async () => {
+    const { ready, listing, slug } = await published();
+    await report(await person(), slug);
+    const [first] = await open(listing);
+    await take(first!.id);
+    const suspend = { decision: 'SUSPEND', target: 'BUSINESS', reason: REASON };
+    expect((await decideReport(first!.id, suspend)).status).toBe(200);
+    expect(await reportStatus(first!.id)).toBe('RESOLVED');
+
+    const business = await slugOf('businesses', ready.business);
+    expect(await isPublic(`businesses/${business}`)).toBe(404);
+    expect(await isPublic(`listings/${slug}`)).toBe(404);
+    // La publicación no cambió: vuelve con el negocio.
+    expect((await listingStatus(listing)).status).toBe('PUBLISHED');
+    expect((await api<Business>(ready.boss, 'GET', ready.path)).json).toMatchObject({
+      status: 'SUSPENDED',
+      statusReason: REASON,
+    });
+    expect((await api(ready.boss, 'POST', `${ready.path}/archive`, {})).status).toBe(409);
+    expect((await submit(ready)).status).toBe(409);
+    // Lo nuevo espera.
+    const later = await createListing(ready);
+    expect((await listingStatus(later)).status).toBe('PENDING_REVIEW');
+
+    expect((await moderate('businesses', ready.business, 'RESTORE')).status).toBe(200);
+    expect(await isPublic(`listings/${slug}`)).toBe(200);
+    expect((await api<Business>(ready.boss, 'GET', ready.path)).json).toMatchObject({
+      status: 'ACTIVE',
+      statusReason: null,
+      verifiedAt: expect.any(String),
+    });
+    expect(await openFor(ready.business)).toBeUndefined();
+  });
+
+  it('si no se puede suspender, el reporte sigue abierto', async () => {
+    const { ready, listing, slug } = await published();
+    await report(await person(), slug);
+    const [first] = await open(listing);
+    await take(first!.id);
+    await api(ready.boss, 'POST', `orgs/${ready.org}/listings/${listing}/pause`, {});
+    const suspend = { decision: 'SUSPEND', target: 'LISTING', reason: REASON };
+    expect((await decideReport(first!.id, suspend)).status).toBe(409);
+    expect(await reportStatus(first!.id)).toBe('IN_REVIEW');
+    expect(inbox.messages).toEqual([]);
+  });
+
+  it('un negocio reportado no da para suspender una publicación', async () => {
+    const { ready } = await published();
+    const slug = await slugOf('businesses', ready.business);
+    expect((await report(await person(), slug, { type: 'BUSINESS' })).status).toBe(204);
+    const found = (await tray()).find(
+      ({ listing, business }) => !listing && business.id === ready.business,
+    );
+    await take(found!.id);
+    const suspend = { decision: 'SUSPEND', target: 'LISTING', reason: REASON };
+    expect((await decideReport(found!.id, suspend)).status).toBe(404);
+    expect((await decideReport(found!.id, { ...suspend, target: 'BUSINESS' })).status).toBe(200);
+  });
+
+  it('si cambió los datos legales suspendido, al restaurarlo se verifica de nuevo', async () => {
+    const { ready } = await published();
+    expect((await moderate('businesses', ready.business, 'SUSPEND')).status).toBe(200);
+    expect(
+      (await api(ready.boss, 'PUT', `orgs/${ready.org}/legal-info`, legalInfo())).status,
+    ).toBeLessThan(300);
+    expect(await openFor(ready.business)).toBeUndefined();
+    expect((await moderate('businesses', ready.business, 'RESTORE')).status).toBe(200);
+    expect(await openFor(ready.business)).toMatchObject({ status: 'SUBMITTED' });
+  });
+
+  it('suspender la organización oculta todo, cierra el panel y se puede revertir', async () => {
+    const { ready, slug } = await published();
+    expect((await moderate('organizations', ready.org, 'SUSPEND')).json).toEqual({
+      notified: true,
+    });
+    expect(await isPublic(`listings/${slug}`)).toBe(404);
+    expect((await api(ready.boss, 'GET', `orgs/${ready.org}`)).status).toBe(404);
+    expect((await moderate('organizations', ready.org, 'SUSPEND')).status).toBe(409);
+
+    inbox.failing = true;
+    expect((await moderate('organizations', ready.org, 'RESTORE')).json).toEqual({
+      notified: false,
+    });
+    expect(await isPublic(`listings/${slug}`)).toBe(200);
+    expect((await api(ready.boss, 'GET', `orgs/${ready.org}`)).status).toBe(200);
+
+    // El historial de la organización reúne también lo anterior sobre su negocio (RF-VER-05).
+    const { json } = await api<ModerationHistory>(
+      reviewer,
+      'GET',
+      `admin/organizations/${ready.org}/moderation`,
+    );
+    expect(json.items.map(({ action, target }) => [action, target.type])).toEqual([
+      ['RESTORE', 'ORGANIZATION'],
+      ['SUSPEND', 'ORGANIZATION'],
+      ['APPROVE', 'BUSINESS'],
+    ]);
+  });
+
+  it('aprobar o rechazar una publicación retenida queda en el historial', async () => {
+    const ready = await activeBusiness();
+    const listing = await createListing(ready, { description: 'Mira www.ejemplo.com' });
+    await api(reviewer, 'POST', `admin/listings/${listing}/decision`, {
+      decision: 'REJECT',
+      reason: REASON,
+    });
+    const other = await platformAdmin();
+    const { json } = await api<ModerationHistory>(
+      other,
+      'GET',
+      `admin/listings/${listing}/moderation`,
+    );
+    expect(json.items).toMatchObject([{ action: 'REJECT', reason: REASON, own: false }]);
+  });
+
+  it('exige motivo y responde 404 ante lo que no existe', async () => {
+    const { listing } = await published();
+    expect((await moderate('listings', listing, 'SUSPEND', 'corto')).status).toBe(400);
+    for (const kind of ['listings', 'businesses', 'organizations']) {
+      expect((await moderate(kind, reviewer.id, 'SUSPEND')).status, kind).toBe(404);
+    }
+    expect((await api(reviewer, 'GET', `admin/reports/${reviewer.id}`)).status).toBe(404);
   });
 });

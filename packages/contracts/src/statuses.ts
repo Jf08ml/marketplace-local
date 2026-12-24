@@ -49,3 +49,21 @@ export const MEDIA_PURPOSES = [
 ] as const;
 export const MEDIA_STATUSES = ['PENDING_UPLOAD', 'PROCESSING', 'READY', 'REJECTED'] as const;
 export const MEDIA_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
+export const REPORT_TARGETS = ['LISTING', 'BUSINESS'] as const;
+export const REPORT_REASONS = [
+  'FALSE_INFO',
+  'FRAUD',
+  'PROHIBITED',
+  'OFFENSIVE',
+  'DUPLICATE',
+  'OTHER',
+] as const;
+export const REPORT_STATUSES = ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'] as const;
+export const MODERATION_TARGETS = ['LISTING', 'BUSINESS', 'ORGANIZATION'] as const;
+export const MODERATION_ACTIONS = [
+  'APPROVE',
+  'REJECT',
+  'REQUEST_INFO',
+  'SUSPEND',
+  'RESTORE',
+] as const;

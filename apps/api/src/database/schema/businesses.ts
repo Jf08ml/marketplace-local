@@ -44,6 +44,8 @@ export const businesses = pgTable(
     whatsappPhone: text(),
     publicPhone: text(),
     status: text({ enum: BUSINESS_STATUSES }).notNull().default('DRAFT'),
+    /** Por qué lo suspendió la plataforma. El negocio lo ve. */
+    statusReason: text(),
     verifiedAt: instant(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

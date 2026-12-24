@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { api, problemMessage } from '@/lib/api';
 
-export function LoginForm() {
+/** `next`: a dónde seguir. Ya viene comprobado por la página. */
+export function LoginForm({ next = '/cuenta' }: { next?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -24,7 +25,7 @@ export function LoginForm() {
     });
     setBusy(false);
     if (result.ok) {
-      router.push(result.data.twoFactor === 'NOT_REQUIRED' ? '/cuenta' : '/admin/segundo-factor');
+      router.push(result.data.twoFactor === 'NOT_REQUIRED' ? next : '/admin/segundo-factor');
       router.refresh();
       return;
     }

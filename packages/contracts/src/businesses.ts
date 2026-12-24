@@ -116,6 +116,8 @@ export const branchSchema = z.object({
 });
 /** Vista del panel: incluye direcciones ocultas. Nunca se entrega al público. */
 export const businessSchema = businessSummarySchema.extend({
+  /** Por qué lo suspendió la plataforma. */
+  statusReason: z.string().nullable(),
   logo: imageSchema.nullable(),
   description: z.string().nullable(),
   whatsappPhone: z.string().nullable(),

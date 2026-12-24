@@ -7,7 +7,7 @@ import { AdminShell } from '@/features/admin/admin-shell';
 import { loadAdmin } from '@/features/admin/load-admin';
 import { TYPE_LABELS } from '@/features/listings/labels';
 
-export const metadata: Metadata = { title: 'Publicaciones por revisar' };
+export const metadata: Metadata = { title: 'Publicaciones' };
 
 export default async function ListingReviewsPage() {
   const data = await loadAdmin<ListingReviewList>('listings');
@@ -19,23 +19,35 @@ export default async function ListingReviewsPage() {
         al verificar el negocio.
       </p>
       {data.items.length === 0 && <p>No hay publicaciones por revisar.</p>}
-      <ul className="grid gap-3">
-        {data.items.map(({ id, title, type, business }) => (
-          <li key={id}>
-            <Card>
-              <Link
-                href={`/admin/publicaciones/${id}`}
-                className="font-semibold break-words text-brand-700 underline"
-              >
-                {title}
-              </Link>
-              <p className="text-sm break-words text-muted">
-                {TYPE_LABELS[type]} · {business.name}
-              </p>
-            </Card>
-          </li>
-        ))}
-      </ul>
+      <Listings items={data.items} />
+      {data.suspended.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-lg font-bold">Suspendidas</h2>
+          <Listings items={data.suspended} />
+        </section>
+      )}
     </AdminShell>
+  );
+}
+
+function Listings({ items }: Pick<ListingReviewList, 'items'>) {
+  return (
+    <ul className="grid gap-3">
+      {items.map(({ id, title, type, business }) => (
+        <li key={id}>
+          <Card>
+            <Link
+              href={`/admin/publicaciones/${id}`}
+              className="font-semibold break-words text-brand-700 underline"
+            >
+              {title}
+            </Link>
+            <p className="text-sm break-words text-muted">
+              {TYPE_LABELS[type]} · {business.name}
+            </p>
+          </Card>
+        </li>
+      ))}
+    </ul>
   );
 }

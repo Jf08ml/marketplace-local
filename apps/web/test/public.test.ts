@@ -178,6 +178,12 @@ beforeAll(async () => {
   api = createServer((request, response) => {
     const url = new URL(request.url!, 'http://api.test');
     cookies.push(request.headers.cookie);
+    if (url.pathname === '/api/auth/me') {
+      const status = down ? 503 : request.headers.cookie?.includes('session=valida') ? 200 : 401;
+      response.writeHead(status, { 'content-type': 'application/json' });
+      response.end('{}');
+      return;
+    }
     const body = byPath(url.pathname.replace('/api/v1/public/', ''), url.searchParams);
     response.writeHead(down ? 503 : body ? 200 : 404, { 'content-type': 'application/json' });
     response.end(JSON.stringify(down ? {} : body));
@@ -248,6 +254,7 @@ describe('páginas indexables', () => {
     '/legal/fuentes',
     '/buscar',
     '/buscar?q=aspa',
+    `/reportar?publicacion=${product.slug}`,
   ])('%s no se indexa nunca', async (path) => {
     const { status, body } = await get(path);
     expect(status).toBe(200);
@@ -263,6 +270,9 @@ describe('páginas indexables', () => {
     '/p/%00',
     `/negocio/${'a'.repeat(300)}`,
     '/inventada',
+    '/reportar',
+    '/reportar?publicacion=inventada',
+    '/reportar?negocio=//otro.test',
   ])('%s responde 404 en español', async (path) => {
     const { status, body } = await get(path);
     expect(status).toBe(404);
@@ -284,6 +294,35 @@ describe('páginas indexables', () => {
     // Antes del lanzamiento.
     expect((await get('/robots.txt', { base: closed.base })).body).not.toContain('Sitemap');
     expect((await get('/sitemap.xml', { base: closed.base })).body).not.toContain('<loc>');
+  });
+});
+
+describe('reportar', () => {
+  const url = `/reportar?publicacion=${product.slug}`;
+
+  it('se ofrece en la publicación y en el negocio, sin que lo sigan los buscadores', async () => {
+    for (const [path, target] of [
+      [`/p/${product.slug}`, `publicacion=${product.slug}`],
+      [`/negocio/${business.slug}`, `negocio=${business.slug}`],
+    ]) {
+      const { body } = await get(path!);
+      const link = /<a[^>]*href="\/reportar\?([^"]*)"[^>]*>/.exec(body);
+      expect(link?.[1]).toBe(target);
+      expect(link?.[0]).toContain('rel="nofollow"');
+    }
+  });
+
+  it('sin cuenta pide ingresar y vuelve al reporte', async () => {
+    const { body } = await get(url);
+    expect(body).toContain(product.title);
+    expect(body).toContain(`href="/ingresar?volver=${encodeURIComponent(url)}"`);
+    expect(body).not.toContain('<form');
+  });
+
+  it('con cuenta muestra el formulario', async () => {
+    const { body } = await get(url, { headers: { cookie: 'session=valida' } });
+    expect(body).toContain('Posible engaño o estafa');
+    expect(body).toContain('Enviar reporte');
   });
 });
 

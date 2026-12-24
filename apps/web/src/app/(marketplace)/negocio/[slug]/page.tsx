@@ -9,6 +9,7 @@ import {
   WhereItServes,
 } from '@/features/marketplace/public-business';
 import { RecordView } from '@/features/marketplace/record-visit';
+import { ReportLink } from '@/features/marketplace/report-link';
 import { VerifiedBadge, VerifiedNote } from '@/features/marketplace/verified-badge';
 import { excerpt, publicMetadata } from '@/lib/site';
 
@@ -85,6 +86,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
           </p>
         )}
       </section>
+      <ReportLink type="BUSINESS" slug={business.slug} />
       <RecordView business={business.slug} />
     </div>
   );

@@ -125,7 +125,11 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `/v1/admin/listings` · `/:id` · `/:id/decision` | Administrador de plataforma | Publicaciones retenidas por una alerta (S3-02) |
 | `/v1/admin/organizations` · `/:id` · `/:id/owner-invitation` · `/:id/listing-limit` · `/:id/legal-info` | Administrador de plataforma | Buscar, alta asistida, invitar al propietario, límite y datos legales con motivo (S3-02) |
 | `/v1/admin/synonyms` · `/:id` | Administrador de plataforma | Listar, agregar y quitar sinónimos (S3-04) |
-| Resto de `/v1/admin/*` | Administrador de plataforma | Reportes, sanciones y operación |
+| `POST /v1/reports` | Cuenta | Reportar lo que está publicado, por su dirección (S4-06) |
+| `/v1/admin/reports` · `/:id` · `/:id/take` · `/:id/decision` | Administrador de plataforma | Bandeja, detalle, tomar y decidir (S4-06) |
+| `POST /v1/admin/{listings,businesses,organizations}/:id/moderation` | Administrador de plataforma | Suspender o restaurar con motivo (S4-06) |
+| `GET /v1/admin/{listings,organizations}/:id/moderation` | Administrador de plataforma | Historial de decisiones (S4-06) |
+| Resto de `/v1/admin/*` | Administrador de plataforma | Operación |
 
 Los estados cambian mediante acciones explícitas, no con un `PATCH status`.
 

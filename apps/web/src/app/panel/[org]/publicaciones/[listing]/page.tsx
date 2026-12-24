@@ -15,6 +15,9 @@ import { PanelShell } from '@/features/panel/panel-shell';
 export const metadata: Metadata = { title: 'Publicación' };
 
 function statusHint(status: Listing['status'], business: BusinessSummary | undefined): string {
+  if (business?.status === 'SUSPENDED' && (status === 'PUBLISHED' || status === 'PENDING_REVIEW')) {
+    return 'No se ve en el marketplace mientras el negocio esté suspendido.';
+  }
   switch (status) {
     case 'DRAFT':
       return 'Solo la ve tu organización.';
@@ -29,7 +32,7 @@ function statusHint(status: Listing['status'], business: BusinessSummary | undef
     case 'REJECTED':
       return 'Corrígela para poder publicarla.';
     case 'SUSPENDED':
-      return 'La plataforma la retiró del marketplace.';
+      return 'La plataforma la retiró del marketplace. Puedes corregirla, pero solo la plataforma la restaura.';
     case 'ARCHIVED':
       return 'Ya no se puede publicar ni editar.';
   }
@@ -68,7 +71,12 @@ export default async function ListingPage({
         )}
       </div>
       {listing.statusReason && (
-        <Alert tone="warning" title="Motivo de la revisión">
+        <Alert
+          tone="warning"
+          title={
+            listing.status === 'SUSPENDED' ? 'Motivo de la suspensión' : 'Motivo de la revisión'
+          }
+        >
           {listing.statusReason}
         </Alert>
       )}

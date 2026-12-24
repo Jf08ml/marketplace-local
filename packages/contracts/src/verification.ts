@@ -49,15 +49,16 @@ export const listingDecisionSchema = z.discriminatedUnion('decision', [
   z.object({ decision: z.literal('APPROVE') }),
   z.object({ decision: z.literal('REJECT'), reason: message }),
 ]);
+const listingItemSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  type: z.enum(LISTING_TYPES),
+  business: businessSummarySchema,
+});
 export const listingReviewListSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.uuid(),
-      title: z.string(),
-      type: z.enum(LISTING_TYPES),
-      business: businessSummarySchema,
-    }),
-  ),
+  items: z.array(listingItemSchema),
+  /** Las que la plataforma retiró, para restaurarlas. */
+  suspended: z.array(listingItemSchema),
 });
 export const listingReviewSchema = z.object({
   listing: listingSchema,

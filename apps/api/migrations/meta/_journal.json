@@ -232,6 +232,20 @@
       "when": 1798131954670,
       "tag": "0032_analytics_access",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798133017842,
+      "tag": "0033_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798133020799,
+      "tag": "0034_moderation_access",
+      "breakpoints": true
     }
   ]
 }

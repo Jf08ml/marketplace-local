@@ -9,5 +9,6 @@ export * from './businesses.js';
 export * from './services.js';
 export * from './listings.js';
 export * from './verifications.js';
+export * from './moderation.js';
 export * from './search.js';
 export * from './analytics.js';

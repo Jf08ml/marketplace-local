@@ -445,6 +445,14 @@ flowchart TD
 - Los estados de la publicación están en F5. Una publicación ya visible con un problema corregible se suspende y se restaura al corregirse.
 - El negocio no conoce la identidad de quien reportó.
 - La petición de revisión se recibe por el canal de soporte; no hay módulo de apelaciones.
+- **Precisiones de S4-06:**
+  - Solo se reporta lo que está a la vista. Hay que tomar el reporte antes de decidirlo.
+  - Desestimar exige motivo, queda en la auditoría y no se avisa. Suspender cierra los demás reportes abiertos de lo mismo.
+  - Desde una publicación reportada se puede suspender su negocio. Las publicaciones del negocio no cambian de estado y vuelven con él.
+  - Solo se suspende lo visible: una publicación pausada no, según F5. Mientras esté suspendida, el negocio puede corregirla, pero no publicarla, pausarla ni archivarla.
+  - Restaurar no comprueba el límite de publicaciones: lo decide la plataforma.
+  - Si el negocio cambió sus datos legales estando suspendido, al restaurarlo se abre otra verificación.
+  - Suspender la organización oculta todo y cierra su panel; el motivo llega solo por correo.
 
 ## F14. Reseñas verificadas
 

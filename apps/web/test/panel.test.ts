@@ -14,6 +14,7 @@ const BRANCH = '01900000-0000-7000-8000-000000000006';
 const LISTING = '01900000-0000-7000-8000-000000000007';
 const ASSISTED = '01900000-0000-7000-8000-000000000008';
 const VERIFICATION = '01900000-0000-7000-8000-000000000009';
+const REPORT = '01900000-0000-7000-8000-000000000010';
 
 const organization = (id: string, name: string, role: 'OWNER' | 'ADMIN' | 'EMPLOYEE') => ({
   id,
@@ -33,6 +34,7 @@ const business = {
   name: 'Negocio de prueba',
   slug: 'negocio-de-prueba',
   logo: null,
+  statusReason: null,
   status: 'DRAFT',
   description: null,
   whatsappPhone: null,
@@ -125,6 +127,28 @@ const member = (id: string, fullName: string, role: string) => ({
   status: 'ACTIVE',
 });
 
+const report = {
+  id: REPORT,
+  status: 'IN_REVIEW',
+  reason: 'FRAUD',
+  createdAt: '2026-12-20T15:00:00.000Z',
+  listing: { id: LISTING, title: 'Aspa de prueba', slug: 'aspa-de-prueba-1', status: 'PUBLISHED' },
+  business: { ...business, status: 'ACTIVE' },
+  organization: owned,
+};
+const history = {
+  items: [
+    {
+      id: REPORT,
+      action: 'SUSPEND',
+      target: { type: 'LISTING', name: 'Aspa de prueba' },
+      reason: 'La foto no corresponde.',
+      createdAt: '2026-12-20T15:00:00.000Z',
+      own: false,
+    },
+  ],
+};
+
 let api: Server;
 let web: Awaited<ReturnType<typeof startNext>>;
 let own: unknown[];
@@ -132,6 +156,8 @@ let calls: string[];
 let received: object[];
 let assistedRole: string | null;
 let shown: object;
+let shownListing: object;
+let reviewed: object;
 let me: { platformAdmin: boolean; twoFactor: { enabled: boolean; verified: boolean } };
 
 beforeAll(async () => {
@@ -172,9 +198,23 @@ beforeAll(async () => {
         business: { ...complete, status: 'PENDING_VERIFICATION' },
         organization: owned,
       },
-      'v1/admin/listings': { items: [{ ...listing, business }] },
+      'v1/admin/listings': {
+        items: [{ ...listing, business }],
+        suspended: [{ ...listing, title: 'Hélice retirada', business }],
+      },
+      [`v1/admin/listings/${LISTING}/moderation`]: history,
+      [`v1/admin/organizations/${OWNED}/moderation`]: history,
+      [`v1/admin/organizations/${ASSISTED}/moderation`]: { items: [] },
+      'v1/admin/reports': { items: [report] },
+      [`v1/admin/reports/${REPORT}`]: {
+        ...report,
+        details: 'Pide el pago <antes>.',
+        others: [
+          { ...report, id: LISTING, status: 'DISMISSED', reason: 'DUPLICATE', details: null },
+        ],
+      },
       [`v1/admin/listings/${LISTING}`]: {
-        listing: { ...listing, status: 'PENDING_REVIEW' },
+        listing: reviewed,
         business: { ...business, status: 'ACTIVE' },
       },
       'v1/admin/synonyms': {
@@ -202,7 +242,7 @@ beforeAll(async () => {
         name: 'Organización asistida',
         ownerAccepted: false,
         hasOwner: false,
-        businesses: [business],
+        businesses: [{ ...business, status: 'ACTIVE' }],
         ownerInvitation: null,
       },
       'v1/orgs': { items: own },
@@ -248,7 +288,7 @@ beforeAll(async () => {
         [OWNED, WORKED].flatMap((org) => [
           [`v1/orgs/${org}/listings?`, listings],
           [`v1/orgs/${org}/listings?status=PAUSED`, { ...listings, items: [], nextCursor: null }],
-          [`v1/orgs/${org}/listings/${LISTING}`, listing],
+          [`v1/orgs/${org}/listings/${LISTING}`, shownListing],
         ]),
       ),
       'v1/public/categories': {
@@ -299,6 +339,8 @@ beforeEach(() => {
   calls = [];
   assistedRole = null;
   shown = business;
+  shownListing = listing;
+  reviewed = { ...listing, status: 'PENDING_REVIEW' };
   me = { platformAdmin: false, twoFactor: { enabled: false, verified: false } };
 });
 
@@ -519,6 +561,8 @@ describe('administración de la plataforma', () => {
     `organizaciones/${ASSISTED}`,
     'sinonimos',
     'busquedas',
+    'reportes',
+    `reportes/${REPORT}`,
   ];
 
   it('no existe para quien no administra, ni se consulta la API', async () => {
@@ -544,12 +588,32 @@ describe('administración de la plataforma', () => {
     const expected = [
       ['Negocio de prueba', 'En revisión'],
       ['Guardar decisión', 'Ver datos legales', 'Altico'],
-      ['Aspa de prueba'],
-      ['Aprobar y publicar', 'Desde $ 18.000'],
+      ['Aspa de prueba', 'Suspendidas', 'Hélice retirada'],
+      [
+        'Aprobar y publicar',
+        'Desde $ 18.000',
+        'La foto no corresponde.',
+        'Otra persona del equipo',
+      ],
       ['Organización asistida', 'Sin aceptar', 'Crear organización'],
-      ['Invitar al propietario', 'Cargar datos en su panel', 'Cambiar límite'],
+      [
+        'Invitar al propietario',
+        'Cargar datos en su panel',
+        'Cambiar límite',
+        'Suspender Negocio de prueba',
+        'Suspender Organización asistida',
+      ],
       ['En ambos sentidos', 'Quitar cuchilla y aspa', 'También al revés'],
       ['Taladro &lt;percutor&gt;', '1 búsqueda repetida por clasificar', 'Falta oferta'],
+      ['Aspa de prueba', 'Posible engaño o estafa', 'En revisión'],
+      [
+        'Pide el pago &lt;antes&gt;.',
+        'Desestimar: no hay problema',
+        'Suspender todo el negocio',
+        'Otros reportes de lo mismo',
+        'Está repetido',
+        'Ver página pública',
+      ],
     ];
     for (const [index, path] of PATHS.entries()) {
       const { response, body } = await get(`/admin/${path}`);
@@ -560,6 +624,41 @@ describe('administración de la plataforma', () => {
         expect(body, path).not.toContain(text);
       }
     }
+  });
+});
+
+describe('suspensión', () => {
+  const REASON = 'La foto no corresponde.';
+
+  it('la administración restaura lo suspendido y suspende lo visible', async () => {
+    me = { platformAdmin: true, twoFactor: { enabled: true, verified: true } };
+    const url = `/admin/publicaciones/${LISTING}`;
+    expect((await get(url)).body).not.toContain('Suspender Aspa');
+    reviewed = { ...listing, status: 'PUBLISHED' };
+    expect((await get(url)).body).toContain('Suspender Aspa de prueba');
+    reviewed = { ...listing, status: 'SUSPENDED', statusReason: REASON };
+    const { body } = await get(url);
+    expect(body).toContain('Restaurar Aspa de prueba');
+    expect(body).toContain('Motivo de la suspensión');
+  });
+
+  it('el negocio ve por qué lo suspendieron y no puede archivarlo ni enviarlo', async () => {
+    shown = { ...complete, status: 'SUSPENDED', statusReason: REASON };
+    const { body } = await get(`/panel/${OWNED}/negocios/${BUSINESS}`);
+    expect(body).toContain('La plataforma suspendió este negocio');
+    expect(body).toContain(REASON);
+    for (const text of ['Archivar negocio', 'Enviar a verificación<', 'Ver página pública']) {
+      expect(body).not.toContain(text);
+    }
+  });
+
+  it('una publicación suspendida se corrige, pero no se publica ni archiva', async () => {
+    shownListing = { ...listing, status: 'SUSPENDED', statusReason: REASON };
+    const { body } = await get(`/panel/${OWNED}/publicaciones/${LISTING}`);
+    expect(body).toContain('Motivo de la suspensión');
+    expect(body).toContain(REASON);
+    expect(body).toContain('Editar publicación');
+    for (const text of ['>Publicar<', '>Pausar<', '>Archivar<']) expect(body).not.toContain(text);
   });
 });
 

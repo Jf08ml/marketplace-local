@@ -12,6 +12,7 @@ import { Gallery } from '@/features/marketplace/gallery';
 import { loadListing } from '@/features/marketplace/load-public';
 import { WhatsappButton, WhereItServes } from '@/features/marketplace/public-business';
 import { RecordView } from '@/features/marketplace/record-visit';
+import { ReportLink } from '@/features/marketplace/report-link';
 import { VerifiedBadge, VerifiedNote } from '@/features/marketplace/verified-badge';
 import { excerpt, publicMetadata } from '@/lib/site';
 
@@ -123,6 +124,7 @@ export default async function ListingPage({ params }: Props) {
         {business.verified && <VerifiedNote />}
       </section>
       <WhereItServes business={business} listing={listing} />
+      <ReportLink type="LISTING" slug={listing.slug} />
       <RecordView business={business.slug} listing={listing.slug} />
     </div>
   );

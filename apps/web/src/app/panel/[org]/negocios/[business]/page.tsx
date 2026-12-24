@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/card';
 import { ServiceUnavailable } from '@/features/account/service-unavailable';
 import { ArchiveBusiness } from '@/features/businesses/archive-business';
@@ -56,6 +57,12 @@ export default async function BusinessPage({
         )}
       </div>
 
+      {business.status === 'SUSPENDED' && (
+        <Alert tone="warning" title="La plataforma suspendió este negocio">
+          <p>Ni el negocio ni sus publicaciones se ven en el marketplace. Motivo:</p>
+          <p className="mt-1 break-words whitespace-pre-line">{business.statusReason}</p>
+        </Alert>
+      )}
       <VerificationStatus organization={organization} business={business} />
 
       <BusinessDetails

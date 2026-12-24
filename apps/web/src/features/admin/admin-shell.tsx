@@ -4,6 +4,7 @@ import { cx } from '@/lib/cx';
 
 const LINKS = [
   { id: 'verificaciones', label: 'Verificaciones' },
+  { id: 'reportes', label: 'Reportes' },
   { id: 'publicaciones', label: 'Publicaciones' },
   { id: 'organizaciones', label: 'Organizaciones' },
   { id: 'busquedas', label: 'Búsquedas' },

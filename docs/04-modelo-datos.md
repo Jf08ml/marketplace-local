@@ -217,6 +217,7 @@ Implementada en S2-12 (migraciones `0020` y `0021`). El panel solo lee, sin `tok
 | logo_media_id | uuid? FK | |
 | whatsapp_phone, public_phone | text? | E.164; WhatsApp obligatorio para publicar |
 | status | text | `DRAFT`, `PENDING_VERIFICATION`, `ACTIVE`, `REJECTED`, `SUSPENDED`, `ARCHIVED` |
+| status_reason | text? | Motivo de la suspensión; el negocio lo ve (S4-06) |
 | verified_at | timestamptz? | |
 | rating_average | numeric(3,2)? | Derivado de reseñas |
 | rating_count | integer | Por defecto 0 |
@@ -546,9 +547,11 @@ Se registra **qué se comprobó**, sin guardar copias de cédulas. Implementada 
 
 La inserción se realiza mediante una función que comprueba todas las condiciones. Índice `(business_id, status, created_at DESC)`. El negocio puede responder, pero no editar ni ocultar.
 
-**`reports`**: reporter_user_id FK, target_type (`LISTING`, `BUSINESS`, `REVIEW`), target_id uuid, reason (`FALSE_INFO`, `FRAUD`, `PROHIBITED`, `OFFENSIVE`, `DUPLICATE`, `OTHER`), details text?, status (`OPEN`, `IN_REVIEW`, `RESOLVED`, `DISMISSED`), assigned_to FK?, resolved_at?. Un reporte abierto por usuario y objetivo.
+**`reports`**: reporter_user_id FK, target_type (`LISTING`, `BUSINESS`, `REVIEW`), target_id uuid, reason (`FALSE_INFO`, `FRAUD`, `PROHIBITED`, `OFFENSIVE`, `DUPLICATE`, `OTHER`), details text?, status (`OPEN`, `IN_REVIEW`, `RESOLVED`, `DISMISSED`), assigned_to FK?, resolved_at?. Un reporte abierto por usuario y objetivo. `REVIEW` se agrega con las reseñas.
 
 **`moderation_actions`**: actor_user_id FK, report_id FK?, target_type, target_id, action (`APPROVE`, `REJECT`, `REQUEST_INFO`, `SUSPEND`, `RESTORE`, `HIDE`), reason text, previous_status text, new_status text. Solo inserción; índice `(target_type, target_id, created_at)`.
+
+En S4-06 (migraciones `0033` y `0034`), `moderation_actions` admite también `ORGANIZATION` y `HIDE` espera a las reseñas. La plataforma no puede leer `reporter_user_id`.
 
 `target_id` no puede tener FK por apuntar a tres tablas; el servicio comprueba su existencia.
 
@@ -672,7 +675,7 @@ Al público, las reseñas llegan por una vista con las publicadas y sin identida
 | Eventos de búsqueda, vista y contacto | Registra ƒ | ❌ | Resumen y limpieza ƒ | Solo el resumen de búsquedas sin resultados ƒ |
 | `business_daily_metrics` | ❌ | Lee org. | Escribe ƒ | Lee |
 | `listing_favorites` (P2) | ❌ | Los propios | ❌ | ❌ |
-| `reports` | ❌ | Crea y lee los propios ƒ | ❌ | Lee; estados ƒ |
+| `reports` | ❌ | Crea ƒ; leer los propios, cuando haya pantalla | ❌ | Lee, salvo quién reportó; estados ƒ |
 | `moderation_actions` | ❌ | ❌ | ❌ | Lee; inserta ƒ |
 | `audit_logs` | ❌ | Inserta ƒ | Inserta ƒ | Lee |
 | `activity_logs` | ❌ | Lee org.; inserta ƒ | Inserta ƒ | ❌ |

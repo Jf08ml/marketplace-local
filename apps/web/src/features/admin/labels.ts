@@ -1,5 +1,10 @@
 // Solo tipos: así el navegador no carga Zod.
-import type { VerificationDecision, VerificationSummary } from '@marketplace/contracts';
+import type {
+  ModerationHistory,
+  ReportSummary,
+  VerificationDecision,
+  VerificationSummary,
+} from '@marketplace/contracts';
 
 type Approval = Extract<VerificationDecision, { decision: 'APPROVE' }>;
 
@@ -24,3 +29,31 @@ export const CHECK_LABELS: Record<Approval['checks'][number], string> = {
   LOCATION: 'La ubicación o la zona de cobertura es real',
   ACTIVITY: 'El negocio vende u ofrece lo que dice',
 };
+
+export const REPORT_STATUS_LABELS: Record<ReportSummary['status'], string> = {
+  OPEN: 'Por revisar',
+  IN_REVIEW: 'En revisión',
+  RESOLVED: 'Resuelto con suspensión',
+  DISMISSED: 'Desestimado',
+};
+
+type Decision = ModerationHistory['items'][number];
+export const ACTION_LABELS: Record<Decision['action'], string> = {
+  APPROVE: 'Aprobación',
+  REJECT: 'Rechazo',
+  REQUEST_INFO: 'Pedido de información',
+  SUSPEND: 'Suspensión',
+  RESTORE: 'Restauración',
+};
+export const TARGET_LABELS: Record<Decision['target']['type'], string> = {
+  LISTING: 'Publicación',
+  BUSINESS: 'Negocio',
+  ORGANIZATION: 'Organización',
+};
+
+const instant = new Intl.DateTimeFormat('es-CO', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'America/Bogota',
+});
+export const formatInstant = (value: string) => instant.format(new Date(value));

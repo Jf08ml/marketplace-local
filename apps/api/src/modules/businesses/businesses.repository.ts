@@ -77,6 +77,7 @@ export class BusinessesRepository {
     const [business] = await tx
       .select({
         ...summary,
+        statusReason: businesses.statusReason,
         description: businesses.description,
         whatsappPhone: businesses.whatsappPhone,
         publicPhone: businesses.publicPhone,

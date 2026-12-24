@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ListingDecision, VerificationDecision } from '@marketplace/contracts';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import type { Transaction } from '../../database/database.service.js';
 import {
   businesses,
@@ -34,7 +34,8 @@ export class ModerationRepository {
       .where(
         and(
           inArray(businessVerifications.status, ['SUBMITTED', 'IN_REVIEW', 'NEEDS_INFO']),
-          ne(businesses.status, 'ARCHIVED'),
+          // Una suspendida no se puede decidir: vuelve a la bandeja al restaurar el negocio.
+          notInArray(businesses.status, ['ARCHIVED', 'SUSPENDED']),
         ),
       )
       .orderBy(asc(businessVerifications.submittedAt), asc(businessVerifications.id))
@@ -64,14 +65,17 @@ export class ModerationRepository {
   }
 
   /** Solo de negocios activos: las demás se resuelven al verificar el negocio. */
-  listListings(tx: Transaction) {
-    return tx
-      .select({ id: listings.id, title: listings.title, type: listings.listingType, business })
-      .from(listings)
-      .innerJoin(businesses, eq(businesses.id, listings.businessId))
+  listPending(tx: Transaction) {
+    return this.listings(tx)
       .where(and(eq(listings.status, 'PENDING_REVIEW'), eq(businesses.status, 'ACTIVE')))
-      .orderBy(asc(listings.updatedAt), asc(listings.id))
-      .limit(LIST_SIZE);
+      .orderBy(asc(listings.updatedAt), asc(listings.id));
+  }
+
+  /** Primero las que cambiaron hace poco: quizá el negocio ya las corrigió. */
+  listSuspended(tx: Transaction) {
+    return this.listings(tx)
+      .where(and(eq(listings.status, 'SUSPENDED'), ne(businesses.status, 'ARCHIVED')))
+      .orderBy(desc(listings.updatedAt), desc(listings.id));
   }
 
   async findListingBusiness(tx: Transaction, listingId: string) {
@@ -88,6 +92,15 @@ export class ModerationRepository {
     await tx.execute(
       sql`select app.review_listing(${id}, ${input.decision === 'APPROVE'}, ${reason})`,
     );
+  }
+
+  private listings(tx: Transaction) {
+    return tx
+      .select({ id: listings.id, title: listings.title, type: listings.listingType, business })
+      .from(listings)
+      .innerJoin(businesses, eq(businesses.id, listings.businessId))
+      .limit(LIST_SIZE)
+      .$dynamic();
   }
 
   private verifications(tx: Transaction) {
