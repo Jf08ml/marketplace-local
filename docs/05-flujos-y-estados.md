@@ -264,7 +264,11 @@ flowchart TD
 - Un reintento solo toma las filas pendientes: crear la publicación y marcar su fila ocurren juntos.
 - Si falla a mitad, el reintento continúa con las filas pendientes. Los bloques terminados no se revierten.
 - Las publicaciones que no aparecen en el archivo **no** se archivan.
-- Las imágenes en lote se asocian comparando el nombre con la columna `imagenes`.
+- **Imágenes en lote (S4-11):** van aparte de la importación, en `/panel/:org/publicaciones/fotos`. Cada archivo se asocia por su nombre con el código de la publicación o, si no tiene, con su título. No se usa la columna `imagenes` prevista al inicio: obligaría a escribir cada nombre dos veces y no serviría para lo ya publicado.
+  - `A100.jpg` es la portada; `A100-2.jpg` y `A100 (2).jpg`, las siguientes. El nombre completo manda: si existe el código `TUB-12`, no es la foto 12 de `TUB`.
+  - Si un nombre no coincide o sirve para dos publicaciones, no se adivina. Antes de subir se muestra a dónde va cada foto y cuáles quedan por fuera, con el motivo.
+  - Las publicaciones que ya tienen fotos se omiten, salvo que se elija agregarlas. Así, repetir el lote tras un corte no duplica.
+  - Hasta 200 fotos por lote, de una en una. Cada publicación se guarda al terminar las suyas; si algo falla, se reintenta solo lo que falta.
 
 ## F7. Búsqueda de productos
 

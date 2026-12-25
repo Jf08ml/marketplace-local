@@ -72,6 +72,9 @@ export default async function ListingsPage({
               Importar productos
             </ButtonLink>
           )}
+          <ButtonLink href={`${base}/fotos`} variant="secondary">
+            Subir fotos en lote
+          </ButtonLink>
         </div>
       ) : (
         <p>

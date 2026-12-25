@@ -568,6 +568,20 @@ describe('importación', () => {
   });
 });
 
+describe('fotos en lote', () => {
+  it('la usan también los empleados, y explica cómo nombrar los archivos', async () => {
+    for (const org of [OWNED, WORKED]) {
+      const path = `/panel/${org}/publicaciones/fotos`;
+      expect((await get(`/panel/${org}/publicaciones`)).body).toContain(path);
+      const { body } = await get(path);
+      expect(body).toContain('A100-2.jpg');
+      expect(body).toContain('type="file"');
+      expect(body).toContain('multiple=""');
+    }
+    expect((await get(`/panel/${FOREIGN}/publicaciones/fotos`)).response.status).toBe(404);
+  });
+});
+
 describe('negocios', () => {
   const url = (org: string, path = '') => `/panel/${org}/negocios/${BUSINESS}${path}`;
 

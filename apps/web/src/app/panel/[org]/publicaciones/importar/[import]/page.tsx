@@ -113,7 +113,10 @@ export default async function ImportPreviewPage({
         <Alert tone="success" title={IMPORT_STATUS_LABELS[job.status]}>
           Importamos {countProducts(job.importedRows)}.{' '}
           {counts.INVALID > 0 &&
-            'Las filas con errores no se importaron: corrígelas y vuelve a subirlas.'}
+            'Las filas con errores no se importaron: corrígelas y vuelve a subirlas. '}
+          <Link href={`/panel/${organization.id}/publicaciones/fotos`} className="underline">
+            Subir sus fotos en lote
+          </Link>
         </Alert>
       )}
       {job.notPublished > 0 && (

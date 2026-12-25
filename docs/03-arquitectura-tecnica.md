@@ -119,6 +119,7 @@ Pedidos, pagos, inventario y POS serán módulos nuevos que dependan de `catalog
 | `POST /v1/orgs/:orgId/listings` · `PUT .../:id` | `listings.edit` | Crear y editar, con su oferta (S3-01) |
 | `PUT .../listings/:id/images` · `POST .../:id/confirm` | `listings.edit` | Fotos en orden y confirmar que la oferta sigue vigente (S3-01) |
 | `POST /v1/orgs/:orgId/listings/:id/publish` · `/pause` · `/archive` | `listings.publish` | Cambiar estado (S3-01) |
+| `POST /v1/orgs/:orgId/listings/match-photos` | `listings.edit` | Fotos en lote: a qué publicación corresponde cada archivo, sin guardar nada (S4-11) |
 | `GET` · `POST /v1/orgs/:orgId/imports` · `GET .../:id` · `/:id/rows` | `imports.run` | Importaciones recientes, crear desde un archivo ya subido, vista previa y sus filas, 50 por página (S4-03) |
 | `POST /v1/orgs/:orgId/imports/:id/cancel` | `imports.run` | Descartar la vista previa (S4-03) |
 | `GET /v1/orgs/:orgId/imports/template.xlsx` · `/template.csv` | `imports.run` | Plantillas (S4-03) |

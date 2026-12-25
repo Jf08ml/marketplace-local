@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { Listing, ListingList, Upload } from '@marketplace/contracts';
+import type { Listing, ListingList, PhotoMatches, Upload } from '@marketplace/contracts';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -458,6 +458,60 @@ describe('fotos', () => {
     expect(await expired(), 'recién quitada').not.toContain(media);
     await age();
     expect(await expired()).toContain(media);
+  });
+});
+
+describe('fotos en lote (RF-IMP-06)', () => {
+  const match = (names: string[], who = boss, businessId = business, orgId = org) =>
+    api<PhotoMatches>(who, 'POST', `${orgId}/listings/match-photos`, { businessId, names });
+
+  it('reconoce cada archivo por código o título y dice cuántas fotos hay', async () => {
+    const coded = await created(product({ externalRef: 'A100' }));
+    const titled = await created(service());
+    const archived = await created(product({ externalRef: 'B200' }));
+    await act(archived, 'archive');
+    await api(boss, 'PUT', `${org}/listings/${coded}/images`, {
+      mediaIds: [await readyImage(), await readyImage()],
+    });
+    const names = ['a100-2.jpg', 'A100.jpg', 'destape de canerias a domicilio.png', 'B200.jpg'];
+    // Un empleado también edita publicaciones.
+    const { status, json } = await match(names, employee);
+    expect(status).toBe(200);
+    expect(json.files).toEqual([
+      { name: names[0], listingId: coded, position: 2, problem: null },
+      { name: names[1], listingId: coded, position: 1, problem: null },
+      { name: names[2], listingId: titled, position: 1, problem: null },
+      { name: names[3], listingId: null, position: 1, problem: 'NOT_FOUND' },
+    ]);
+    expect(json.listings).toHaveLength(2);
+    expect(json.listings).toContainEqual({
+      id: coded,
+      title: product().title,
+      externalRef: 'A100',
+      photos: 2,
+    });
+  });
+
+  it('solo mira el negocio elegido, de la propia organización (CA-05)', async () => {
+    const other = await createBusiness(org);
+    await created(product({ externalRef: 'A100' }), other);
+    expect((await match(['A100.jpg'])).json.files[0]!.problem).toBe('NOT_FOUND');
+    const foreignOrg = await acceptedOrganization();
+    const foreigner = await member(foreignOrg, 'OWNER');
+    expect((await match(['A100.jpg'], foreigner, other, foreignOrg)).status).toBe(400);
+    expect((await match(['A100.jpg'], foreigner)).status).toBe(404);
+    const archived = await createBusiness(org, 'ARCHIVED');
+    expect((await match(['A100.jpg'], boss, archived)).status).toBe(400);
+  });
+
+  it('admite de 1 a 200 archivos', async () => {
+    expect((await match([])).status).toBe(400);
+    expect((await match(Array.from({ length: 201 }, (_, index) => `${index}.jpg`))).status).toBe(
+      400,
+    );
+    expect((await match(Array.from({ length: 200 }, (_, index) => `${index}.jpg`))).status).toBe(
+      200,
+    );
   });
 });
 

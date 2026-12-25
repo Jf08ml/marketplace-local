@@ -4,10 +4,13 @@ import {
   listingListSchema,
   listingSchema,
   listListingsSchema,
+  matchPhotosSchema,
+  photoMatchesSchema,
   setListingImagesSchema,
   updateListingSchema,
   type CreateListingInput,
   type ListListingsInput,
+  type MatchPhotosInput,
   type Organization,
   type SetListingImagesInput,
   type UpdateListingInput,
@@ -48,6 +51,19 @@ export class ListingsController {
     @ZodBody(createListingSchema) body: CreateListingInput,
   ) {
     return this.listings.create(actor(session, org), body);
+  }
+
+  /** Fotos en lote: a qué publicación corresponde cada archivo. No guarda nada. */
+  @Post('match-photos')
+  @HttpCode(200)
+  @OrganizationAccess('listings.edit')
+  @ApiResult(200, photoMatchesSchema, 400, 401, 403, 404)
+  matchPhotos(
+    @CurrentSession() session: AuthSession,
+    @CurrentOrganization() org: Organization,
+    @ZodBody(matchPhotosSchema) body: MatchPhotosInput,
+  ) {
+    return this.listings.matchPhotos(actor(session, org), body);
   }
 
   @Get(':listingId')

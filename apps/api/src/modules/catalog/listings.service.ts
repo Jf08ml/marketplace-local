@@ -11,6 +11,8 @@ import type {
   Listing,
   ListingList,
   ListListingsInput,
+  MatchPhotosInput,
+  PhotoMatches,
   UpdateListingInput,
 } from '@marketplace/contracts';
 import { translateDatabaseError, violatedConstraint } from '../../common/database-error.js';
@@ -25,6 +27,8 @@ import {
   type Actor,
   type ListingValues,
 } from './listings.repository.js';
+
+import { matchPhotos } from './match-photos.js';
 
 const HOUR = 3_600_000;
 
@@ -97,6 +101,18 @@ export class ListingsService {
     return this.edit(actor, listingId, (tx, current) =>
       this.saveOffer(tx, actor, listingId, current),
     );
+  }
+
+  matchPhotos(actor: Actor, { businessId, names }: MatchPhotosInput): Promise<PhotoMatches> {
+    return this.run(actor, async (tx) => {
+      if (!(await this.repository.canAdd(tx, businessId))) {
+        throw new BadRequestException(LISTING_ERRORS.BUSINESS_NOT_FOUND);
+      }
+      const candidates = await this.repository.listForPhotos(tx, businessId);
+      const files = matchPhotos(names, candidates);
+      const used = new Set(files.map(({ listingId }) => listingId));
+      return { files, listings: candidates.filter(({ id }) => used.has(id)) };
+    });
   }
 
   setImages(actor: Actor, listingId: string, mediaIds: string[]) {

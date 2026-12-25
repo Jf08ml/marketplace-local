@@ -136,6 +136,21 @@ export class ListingsRepository {
     return offer!;
   }
 
+  /** Todas las que admiten fotos, con lo mínimo para reconocerlas. */
+  listForPhotos(tx: Transaction, businessId: string) {
+    return tx
+      .select({
+        id: listings.id,
+        title: listings.title,
+        externalRef: listings.externalRef,
+        photos: sql<number>`count(${listingImages.mediaId})::int`,
+      })
+      .from(listings)
+      .leftJoin(listingImages, eq(listingImages.listingId, listings.id))
+      .where(and(eq(listings.businessId, businessId), ne(listings.status, 'ARCHIVED')))
+      .groupBy(listings.id);
+  }
+
   findImages(tx: Transaction, listingId: string) {
     return tx
       .select({ mediaId: listingImages.mediaId, keys: mediaAssets.variants })

@@ -7,6 +7,7 @@ export const PRICING_MODELS = ['FIXED', 'FROM', 'HOURLY', 'QUOTE'] as const;
 export const PRODUCT_UNITS = ['UNIT', 'METER', 'KG', 'BOX', 'PACK', 'OTHER'] as const;
 export const AVAILABILITIES = ['IN_STOCK', 'ON_REQUEST', 'OUT_OF_STOCK', 'UNKNOWN'] as const;
 export const MAX_LISTING_IMAGES = 8;
+export const MAX_BATCH_PHOTOS = 200;
 /** Pesos enteros: en Colombia no se usan centavos en estos precios. */
 export const MAX_PRICE = 9_999_999_999;
 
@@ -72,6 +73,32 @@ export const setListingImagesSchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length),
 });
 
+/** Solo los nombres de los archivos: aún no se sube nada. */
+export const matchPhotosSchema = z.object({
+  businessId: z.uuid(),
+  names: z.array(z.string().min(1).max(255)).min(1).max(MAX_BATCH_PHOTOS),
+});
+export const matchedPhotoSchema = z.object({
+  name: z.string(),
+  listingId: z.uuid().nullable(),
+  /** Orden entre las fotos de la misma publicación. */
+  position: z.int(),
+  problem: z.enum(['NOT_FOUND', 'AMBIGUOUS']).nullable(),
+});
+export const photoMatchesSchema = z.object({
+  /** Una por nombre, en el mismo orden. */
+  files: z.array(matchedPhotoSchema),
+  listings: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      externalRef: z.string().nullable(),
+      /** Fotos que ya tiene. */
+      photos: z.int(),
+    }),
+  ),
+});
+
 export const listListingsSchema = z.object({
   businessId: z.uuid().optional(),
   status: z.enum(LISTING_STATUSES).optional(),
@@ -119,6 +146,9 @@ export type ServiceOffer = z.infer<typeof serviceOfferSchema>;
 export type UpdateListingInput = z.infer<typeof updateListingSchema>;
 export type CreateListingInput = z.infer<typeof createListingSchema>;
 export type SetListingImagesInput = z.infer<typeof setListingImagesSchema>;
+export type MatchPhotosInput = z.infer<typeof matchPhotosSchema>;
+export type MatchedPhoto = z.infer<typeof matchedPhotoSchema>;
+export type PhotoMatches = z.infer<typeof photoMatchesSchema>;
 export type ListListingsInput = z.infer<typeof listListingsSchema>;
 export type ListingSummary = z.infer<typeof listingSummarySchema>;
 export type ListingList = z.infer<typeof listingListSchema>;
