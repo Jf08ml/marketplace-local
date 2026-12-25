@@ -362,7 +362,12 @@ describe('ubicación privada (CA-08)', () => {
       address_notes: null,
       neighborhood_id: ids.altico,
     };
-    // Hoy los barrios no tienen centro: sale sin punto, no con el exacto.
+    const center = async () =>
+      (await owner.query('select center from neighborhoods where id = $1', [ids.altico])).rows[0]
+        .center;
+    const original = await center();
+    await owner.query('update neighborhoods set center = null where id = $1', [ids.altico]);
+    // Sin centro sale sin punto, no con el exacto.
     expect(await publicLocations(saved.id)).toEqual([
       { ...expected, latitude: null, longitude: null },
     ]);
@@ -375,7 +380,10 @@ describe('ubicación privada (CA-08)', () => {
         { ...expected, latitude: 2.93, longitude: -75.28 },
       ]);
     } finally {
-      await owner.query('update neighborhoods set center = null where id = $1', [ids.altico]);
+      await owner.query('update neighborhoods set center = $2 where id = $1', [
+        ids.altico,
+        original,
+      ]);
     }
   });
 

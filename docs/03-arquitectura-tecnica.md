@@ -410,7 +410,7 @@ Fuentes: [Google Maps Platform](https://developers.google.com/maps/billing-and-p
 - Si el usuario niega la ubicación, se usa el centro del barrio elegido. La ubicación exacta no se guarda en la analítica: solo se registra que se buscó cerca.
 - **Ubicación del visitante (S4-01):** se redondea a tres decimales (unos 100 m) en su navegador y viaja en una cookie de 30 minutos que solo recibe `/buscar`. Nunca va en la dirección, que queda en historiales y enlaces compartidos.
 - **Un radio de cobertura no se compara con el punto.** Un servicio que atiende por radio aparece igual desde cualquier lugar de la ciudad, con «Pregunta si llega hasta tu zona». Con GPS, una cobertura por barrios recibe el mismo texto, porque no hay límites de barrios para saber en cuál está la persona.
-- **Barrio sin centro:** se muestran los negocios que están o atienden allí, sin distancias y con un aviso. Hoy ningún barrio tiene centro ([informe](pruebas/s2-02-barrios.md)).
+- **Barrio sin centro:** se muestran los negocios que están o atienden allí, sin distancias y con un aviso. Tienen centro 88 de los 225, tomados de OpenStreetMap ([lista](pruebas/s4-01-centros-barrios.md)). **No se marcan sobre el mapa:** los términos de Mapbox prohíben extraer datos de él.
 
 ## 10. Búsqueda
 

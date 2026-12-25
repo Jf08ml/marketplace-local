@@ -61,6 +61,16 @@ describe('territorio', () => {
     expect(rows).toEqual([{ n: 0 }]);
   });
 
+  it('88 barrios tienen centro, todos en Neiva y ninguno repetido', async () => {
+    const { rows } = await owner.query(
+      `select count(n.center)::int as centers, count(distinct n.center::text)::int as points,
+         max(st_distance(n.center, c.center))::int as farthest
+       from neighborhoods n join cities c on c.id = n.city_id where c.slug = 'neiva'`,
+    );
+    expect(rows[0]).toMatchObject({ centers: 88, points: 88 });
+    expect(rows[0].farthest).toBeLessThan(8000);
+  });
+
   it('entrega barrios solo de ciudades activas', async () => {
     await owner.query(
       `insert into neighborhoods (city_id, name, slug, zone, source)

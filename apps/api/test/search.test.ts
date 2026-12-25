@@ -439,7 +439,12 @@ describe('cercanía', () => {
       [center?.longitude ?? null, center?.latitude ?? null],
     );
 
+  let original: string;
   beforeAll(async () => {
+    original = (
+      await one(`select center from neighborhoods where slug = 'altico' and city_id = ${neiva}`)
+    ).center;
+    await setCenter(null);
     await place('gato-1', 'Gato hidráulico', [{ km: 1, visibility: 'PUBLIC' }]);
     // Cuenta la sede más cercana.
     await place('gato-3', 'Gato hidráulico', [
@@ -453,7 +458,12 @@ describe('cercanía', () => {
     ]);
     await work();
   });
-  afterAll(() => setCenter(null));
+  afterAll(() =>
+    owner.query(
+      `update neighborhoods set center = $1 where slug = 'altico' and city_id = ${neiva}`,
+      [original],
+    ),
+  );
 
   it('solo dentro del radio, con la distancia a la sede visible más cercana (RF-BUS-04)', async () => {
     const near = await nearby('gato hidraulico', { order: 'DISTANCE' });

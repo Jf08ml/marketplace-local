@@ -3,13 +3,22 @@ import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = { title: 'Fuentes de los datos' };
 
-const LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/deed.es';
+const CC_BY_SA = {
+  name: 'Creative Commons Atribución-CompartirIgual 4.0',
+  url: 'https://creativecommons.org/licenses/by-sa/4.0/deed.es',
+};
+const ODBL = {
+  name: 'Open Database License (ODbL) 1.0',
+  url: 'https://opendatacommons.org/licenses/odbl/1-0/',
+};
 
 /** Las mismas de docs/fuentes-de-datos.md: se actualizan juntas. */
 const SOURCES = [
   {
     data: 'Departamentos y municipios',
     author: 'DANE',
+    license: CC_BY_SA,
+    date: '22 de diciembre de 2026',
     links: [
       {
         name: 'DIVIPOLA – Códigos municipios',
@@ -21,6 +30,8 @@ const SOURCES = [
   {
     data: 'Barrios de Neiva y su comuna',
     author: 'Alcaldía de Neiva',
+    license: CC_BY_SA,
+    date: '22 de diciembre de 2026',
     links: [
       {
         name: 'Juntas de Acción Comunal 2022–2026',
@@ -30,6 +41,14 @@ const SOURCES = [
     ],
     changes: 'Unimos etapas de un mismo barrio, quitamos prefijos y corregimos la ortografía.',
   },
+  {
+    data: 'Punto central de algunos barrios de Neiva',
+    author: '© Colaboradores de OpenStreetMap',
+    license: ODBL,
+    date: '24 de diciembre de 2026',
+    links: [{ name: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' }],
+    changes: 'Emparejamos los puntos con nuestra lista por nombre y comuna.',
+  },
 ];
 
 export default function SourcesPage() {
@@ -37,14 +56,10 @@ export default function SourcesPage() {
     <div className="mx-auto grid max-w-2xl gap-6 px-4 py-10">
       <h1 className="text-2xl font-bold">Fuentes de los datos</h1>
       <p>
-        Estos datos públicos vienen de terceros, con licencia{' '}
-        <a href={LICENSE} rel="license" className="text-brand-700 underline">
-          Creative Commons Atribución-CompartirIgual 4.0
-        </a>
-        . Los consultamos el 22 de diciembre de 2026 y compartimos nuestra versión con la misma
-        licencia. Las entidades no respaldan este sitio.
+        Estos datos públicos vienen de terceros. Compartimos nuestra versión de cada uno con su
+        misma licencia. Sus autores no respaldan este sitio.
       </p>
-      {SOURCES.map(({ data, author, links, changes }) => (
+      {SOURCES.map(({ data, author, license, date, links, changes }) => (
         <Card key={data} className="grid gap-2">
           <h2 className="font-semibold">{data}</h2>
           <p>
@@ -58,6 +73,13 @@ export default function SourcesPage() {
               </span>
             ))}
             .
+          </p>
+          <p className="text-sm">
+            Licencia:{' '}
+            <a href={license.url} rel="license" className="text-brand-700 underline">
+              {license.name}
+            </a>
+            . Consultado el {date}.
           </p>
           <p className="text-sm text-muted">Cambios: {changes}</p>
         </Card>

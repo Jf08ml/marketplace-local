@@ -450,6 +450,8 @@ describe('contenido', () => {
       'gdxc-w37w',
       'fip2-3q6w',
       '8thx-84fi',
+      'openstreetmap.org/copyright',
+      'odbl/1-0',
       'Cambios',
     ]) {
       expect(body).toContain(expected);

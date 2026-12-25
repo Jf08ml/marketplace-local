@@ -66,6 +66,6 @@ cobertura por barrio y el filtro, pero **no** la distancia desde el barrio ni la
 
 | Opción | A favor | En contra |
 |---|---|---|
-| Marcar los centros a mano con el mapa que ya existe | Sin licencias nuevas; se empieza por los barrios con negocios | Tiempo del fundador, sin medir |
+| ~~Marcar los centros a mano con el mapa que ya existe~~ | Descartada | Los términos de Mapbox no permiten extraer datos de sus mapas ([propuesta con OpenStreetMap](s4-01-centros-barrios.md)) |
 | OpenStreetMap | Podría cubrir muchos de una vez | Cobertura sin comprobar; ODbL añade otra licencia |
 | Pedir la cartografía a Planeación Municipal | Sería la fuente oficial, quizá con límites | Tiempo de respuesta desconocido |
